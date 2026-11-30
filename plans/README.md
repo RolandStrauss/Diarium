@@ -8,6 +8,7 @@ Plans 010-018 cover the next UI, settings, and workspace-activity enhancements.
 Plan 019 adds report CSV and JSON export formats.
 Plan 020 adds workspace usage to the existing Diarium status-bar item.
 Plan 021 adds the read-only Fun metrics tab.
+Plan 022 adds dropdown categories to manual timesheet entries.
 
 ## Execution order and status
 
@@ -34,6 +35,7 @@ Plan 021 adds the read-only Fun metrics tab.
 | 019 | Export reports as CSV and JSON | P1 | M | 011, 012 | TODO 📝 |
 | 020 | Add yesterday and seven-day usage to Diarium status item | P1 | S | 013 | DONE ✅ |
 | 021 | Add Fun metrics tab | P1 | M | 013-018 | TODO 📝 |
+| 022 | Add timesheet activity categories | P1 | S | — | TODO 📝 |
 
 ## Dependency notes
 
@@ -50,6 +52,7 @@ Plan 021 adds the read-only Fun metrics tab.
 - 019 adds report data formats without changing the portable timesheet JSON envelope.
 - 020 adds workspace-open-time text to the existing Diarium status item using plan 013 data only.
 - 021 derives Fun metrics from plans 013-018 without starting a second tracker.
+- 022 adds a separate category field without renaming or replacing Activity descriptions.
 - 007 closes only after the accessibility, runtime, performance, portable-data,
   and maintenance evidence exists. While 005 is blocked, 007 must record that
   blocker instead of claiming release readiness.
