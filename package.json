@@ -15,7 +15,6 @@
     "Other"
   ],
   "activationEvents": [
-    "onCommand:time-tracker.openTimesheet",
     "onStartupFinished"
   ],
   "main": "./out/extension.js",
