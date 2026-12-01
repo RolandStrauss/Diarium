@@ -71,11 +71,14 @@ These observations describe the active working-tree code, not verified release b
   checkpoints, and shutdown settle intervals.
 - **File storage:** Cumulative totals and exact-file exclusions share a versioned extension `globalState`
   record across workspaces. Previous records remain available for recovery.
-- **Views:** The timesheet has Entries, Period report, Public holidays, File activity, and Maintenance tabs.
-  Maintenance routes portable data and file-activity actions through existing commands.
+- **Views:** The timesheet has Entries, Period report, Public holidays, File
+  activity, Workspace activity, Fun metrics, and Maintenance tabs. Maintenance
+  routes portable data and activity actions through existing commands.
 - **Workspace activity:** An optional Workspace activity tab summarizes open
   duration, branch duration, extension counts, task runs, and debug sessions.
   Separate commands export a privacy-bounded JSON file or reset only this data.
+- **Fun metrics:** A read-only tab derives 13 local usage cards from settled
+  workspace activity without inferring productivity, attendance, or work quality.
 - **Accessibility:** Timesheet tabs use keyboard arrow, Home, and End navigation. Validation moves focus to
   invalid fields, and tracking states use text. Timesheet and timer views use VS Code theme colors; all webviews
   include forced-colors fallbacks. Time-card motion respects reduced-motion preferences, and standalone print
@@ -89,7 +92,7 @@ not directory paths. PDF card export currently rejects names outside printable A
 
 The unreferenced `ExcludeFiles`, `TimeTrackerProvider`, and `TimeCardGenerator` modules are not wired into the
 active entry point. Their old command names, Explorer view, and top-five card must not be described as active
-capabilities. The manifest currently declares version `0.1.13`, VS Code `^1.140.0`,
+capabilities. The manifest currently declares version `0.1.14`, VS Code `^1.140.0`,
 and the `pdfkit` runtime dependency. [E3, E4, E9]
 
 Current command identifiers are `time-tracker.openTimesheet`, `time-tracker.openTimeCard`,
@@ -316,6 +319,19 @@ Requirements apply to the release target. A baseline observation in section 4 do
   success. On persistence failure, preserve prior durable data and report the
   error.
 
+### FR-12: Fun Metrics
+
+- Derive 13 read-only cards only from settled workspace activity: streaks,
+  workspace, branch, extension save counts, longest day, reused branches, task
+  and debug days, no-debug busiest day, debug project, busiest week, and days
+  strictly over 480 minutes.
+- A streak uses consecutive local usage dates ending today or yesterday. Ties
+  use the earliest date or first alphabetical name.
+- Keep metrics local and in memory. Do not persist cards, derive them from
+  manual entries or file activity, or add telemetry.
+- Show the earliest-to-latest usable data period. Disabled tracking clears the
+  cards; unavailable collectors show `Unavailable` instead of guessed zero.
+
 ## 8. Non-Functional Requirements
 
 - **Privacy:** Do not transmit file paths, names, timesheet data, rates, or source contents. Workspace activity
@@ -389,6 +405,9 @@ points, not evidence that the full release criteria have passed. [E8]
 - Verify keyboard access, tab focus movement, invalid-field focus, labels, theme fallbacks, reduced motion,
   forced-colors output, repeated panel open/close, and extension disposal. Run supported-platform extension-host
   and packaged-extension smoke tests.
+- Test streak boundaries, the strict 480-minute rule, Monday-to-Sunday weeks,
+  date and name ties, missing collectors, disabled tracking, DST and leap
+  boundaries, and safe rendering for Fun metrics.
 - Run `npm run compile`, `npm run lint`, and `npm test` for implementation changes. Use
   `npm run package:optimized` for release verification. Fix or replace the unverified Playwright workflow
   before relying on it; do not equate its existence with coverage.

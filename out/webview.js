@@ -72,6 +72,13 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 .workspace-activity-card th { position: static; }
 .workspace-activity-card .duration { text-align: right; }
 .workspace-activity-total { margin-bottom: 8px; }
+.fun-metrics-period { margin: 0 0 10px; }
+.fun-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; padding-bottom: 16px; }
+.fun-metric-card { border: 1px solid var(--line); padding: 14px; min-height: 112px; overflow-wrap: anywhere; }
+.fun-metric-card h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); }
+.fun-metric-value { font-size: 17px; font-variant-numeric: tabular-nums; margin: 0 0 6px; }
+.fun-metric-detail { color: var(--muted); line-height: 1.4; margin: 0; }
+.fun-metric-unavailable .fun-metric-value { color: var(--warning); }
 #tracked-active-file { overflow-wrap: anywhere; }
 #file-times-table td.file { overflow-wrap: anywhere; }
 #report-table { min-width: 640px; }
@@ -87,7 +94,8 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 	button:focus-visible, input:focus, select:focus { outline: 2px solid Highlight; }
 	tr.weekend { outline: 1px dashed CanvasText; outline-offset: -1px; }
 	tr.incomplete { border-inline-start: 3px solid Highlight; }
-	.error, .warning-text, #print-warning { color: CanvasText; }
+	.fun-metric-card { border: 1px solid CanvasText; }
+	.error, .warning-text, #print-warning, .fun-metric-unavailable .fun-metric-value { color: CanvasText; }
 }
 @media (max-width: 700px) { body { padding: 0 10px 20px; } .toolbar { align-items: start; } .tabs { display: flex; flex-wrap: wrap; width: 100%; } .filters > label, .period-controls > label { flex: 1 1 130px; } }
 @media print {
@@ -95,7 +103,7 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 	body { padding: 0; color: #111; background: #fff; font: 8pt Arial, sans-serif; }
 	header { position: static; border: 0; padding: 0; }
 	h1 { font-size: 14pt; margin: 0 0 4mm; color: #111; }
-	.tabs, .screen-only, #entries-view, #holidays-view, #file-times-view, #workspace-activity-view, #maintenance-view, .error, #print-warning { display: none !important; }
+	.tabs, .screen-only, #entries-view, #holidays-view, #file-times-view, #workspace-activity-view, #fun-metrics-view, #maintenance-view, .error, #print-warning { display: none !important; }
 	#report-view { display: block !important; }
 	.table-wrap { overflow: visible; max-height: none; }
 	.report-heading { padding: 0 0 2mm; }
@@ -121,6 +129,7 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <button id="holidays-tab" role="tab" aria-selected="false" aria-controls="holidays-view" tabindex="-1">Public holidays</button>
 <button id="file-times-tab" role="tab" aria-selected="false" aria-controls="file-times-view" tabindex="-1">File activity</button>
 <button id="workspace-activity-tab" role="tab" aria-selected="false" aria-controls="workspace-activity-view" tabindex="-1">Workspace activity</button>
+<button id="fun-metrics-tab" role="tab" aria-selected="false" aria-controls="fun-metrics-view" tabindex="-1">Fun metrics</button>
 <button id="maintenance-tab" role="tab" aria-selected="false" aria-controls="maintenance-view" tabindex="-1">Maintenance</button>
 </nav>
 </header>
@@ -189,6 +198,13 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <p id="workspace-activity-status" class="subtle" role="status"></p>
 <div id="workspace-activity-content" class="workspace-activity-grid"></div>
 </section>
+<section id="fun-metrics-view" class="view" role="tabpanel" aria-labelledby="fun-metrics-tab" hidden>
+<div class="toolbar"><div><h2>Fun metrics</h2><p class="subtle">Read-only local patterns from settled workspace activity. These values do not measure productivity, attendance, or work quality.</p></div></div>
+<p id="fun-metrics-status" class="subtle" role="status"></p>
+<p id="fun-metrics-period" class="fun-metrics-period subtle"></p>
+<div id="fun-metrics-content" class="fun-metrics-grid"></div>
+<p class="subtle">Tie rule: earliest date wins; otherwise the first name in alphabetical order wins.</p>
+</section>
 <section id="report-view" class="view" role="tabpanel" aria-labelledby="report-tab" hidden>
 <div class="period-controls screen-only">
 <label>Period start<input id="period-start" type="date" aria-label="Period start date" aria-describedby="report-error"></label>
@@ -253,7 +269,7 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <script nonce="${scriptNonce}">
 const vscode = acquireVsCodeApi();
 const byId = (id) => document.getElementById(id);
-let data = { entries: {}, holidays: [], periodStart: '2026-10-21', periodEnd: '2026-11-20', hourlyRate: null, fileTimes: {}, activeFile: null, paused: false, excluded: false, workspaceActivity: { status: 'disabled', gitStatus: 'unavailable', gitUnavailableReason: '', workspaces: [] } };
+let data = { entries: {}, holidays: [], periodStart: '2026-10-21', periodEnd: '2026-11-20', hourlyRate: null, fileTimes: {}, activeFile: null, paused: false, excluded: false, workspaceActivity: { status: 'disabled', gitStatus: 'unavailable', gitUnavailableReason: '', workspaces: [], funMetrics: { status: 'disabled', period: undefined, isStale: false, metrics: [] } } };
 const drafts = {}; const pendingFormEntries = {};
 let periodDraft = null; let rateDraft = null; let renderPending = false; let nextRequestId = 0;
 let maintenanceActionPending = false;
@@ -470,6 +486,34 @@ function renderWorkspaceActivity() {
    workspaceRows(debugSessions.map((session) => [session.name || 'Unknown', String(session.executionCount || 0), workspaceDurationText(session.totalSeconds)]), 3, 'No debug sessions recorded.') + '</tbody></table></div></article>';
  }).join('');
 }
+function renderFunMetrics() {
+ const activity = data.workspaceActivity || {};
+ const snapshot = activity.funMetrics || { status: 'disabled', period: undefined, isStale: false, metrics: [] };
+ if (snapshot.status === 'disabled') {
+  byId('fun-metrics-status').textContent = 'Workspace tracking is off. Enable diarium.workspaceActivity.enabled to collect local Fun metrics.';
+  byId('fun-metrics-period').textContent = '';
+  byId('fun-metrics-content').innerHTML = '';
+  return;
+ }
+ if (snapshot.status === 'unavailable') {
+  byId('fun-metrics-status').textContent = 'Fun metrics are unavailable. Existing workspace data was not changed.';
+  byId('fun-metrics-period').textContent = '';
+  byId('fun-metrics-content').innerHTML = '';
+  return;
+ }
+ byId('fun-metrics-status').textContent = snapshot.isStale
+  ? 'Historical settled data only; there is no settled usage for today or yesterday.'
+  : 'Metrics use settled workspace snapshots only. Current live intervals appear after the next checkpoint.';
+ byId('fun-metrics-period').textContent = snapshot.period
+  ? 'Data period: ' + snapshot.period.start + ' to ' + snapshot.period.end
+  : 'No settled workspace usage is available.';
+ const metrics = Array.isArray(snapshot.metrics) ? snapshot.metrics : [];
+ byId('fun-metrics-content').innerHTML = metrics.map((item) =>
+  '<article class="fun-metric-card' + (item.status === 'unavailable' ? ' fun-metric-unavailable' : '') + '">' +
+  '<h3>' + esc(item.label) + '</h3>' +
+  '<p class="fun-metric-value">' + esc(item.value) + '</p>' +
+  '<p class="fun-metric-detail">' + esc(item.detail || '') + '</p></article>').join('');
+}
 function renderReport() {
  const start = data.periodStart; const end = data.periodEnd;
  byId('period-start').value = periodDraft ? periodDraft.start : start; byId('period-end').value = periodDraft ? periodDraft.end : end;
@@ -534,17 +578,17 @@ function saveEntryRow(event, errorId, view) {
   ? { type: 'saveEntry', entry, id, expected, view }
   : { type: 'createEntry', entry, requestId, view });
 }
-function render() { renderEntries(); renderSummary(); renderReport(); renderHolidays(); renderFileTimes(); renderWorkspaceActivity(); }
+function render() { renderEntries(); renderSummary(); renderReport(); renderHolidays(); renderFileTimes(); renderWorkspaceActivity(); renderFunMetrics(); }
 function setView(view, focusTab = false) {
  if (view === 'entries' && byId('entries-view').hidden) renderEntries();
  if (view === 'report' && byId('report-view').hidden) renderReport();
- byId('entries-view').hidden = view !== 'entries'; byId('report-view').hidden = view !== 'report'; byId('holidays-view').hidden = view !== 'holidays'; byId('file-times-view').hidden = view !== 'file-times'; byId('workspace-activity-view').hidden = view !== 'workspace-activity'; byId('maintenance-view').hidden = view !== 'maintenance';
- byId('entries-tab').setAttribute('aria-selected', String(view === 'entries')); byId('report-tab').setAttribute('aria-selected', String(view === 'report')); byId('holidays-tab').setAttribute('aria-selected', String(view === 'holidays')); byId('file-times-tab').setAttribute('aria-selected', String(view === 'file-times')); byId('workspace-activity-tab').setAttribute('aria-selected', String(view === 'workspace-activity')); byId('maintenance-tab').setAttribute('aria-selected', String(view === 'maintenance'));
- const tabs = ['entries', 'report', 'holidays', 'file-times', 'workspace-activity', 'maintenance'];
+ byId('entries-view').hidden = view !== 'entries'; byId('report-view').hidden = view !== 'report'; byId('holidays-view').hidden = view !== 'holidays'; byId('file-times-view').hidden = view !== 'file-times'; byId('workspace-activity-view').hidden = view !== 'workspace-activity'; byId('fun-metrics-view').hidden = view !== 'fun-metrics'; byId('maintenance-view').hidden = view !== 'maintenance';
+ byId('entries-tab').setAttribute('aria-selected', String(view === 'entries')); byId('report-tab').setAttribute('aria-selected', String(view === 'report')); byId('holidays-tab').setAttribute('aria-selected', String(view === 'holidays')); byId('file-times-tab').setAttribute('aria-selected', String(view === 'file-times')); byId('workspace-activity-tab').setAttribute('aria-selected', String(view === 'workspace-activity')); byId('fun-metrics-tab').setAttribute('aria-selected', String(view === 'fun-metrics')); byId('maintenance-tab').setAttribute('aria-selected', String(view === 'maintenance'));
+ const tabs = ['entries', 'report', 'holidays', 'file-times', 'workspace-activity', 'fun-metrics', 'maintenance'];
  tabs.forEach((name) => byId(name + '-tab').tabIndex = name === view ? 0 : -1);
  if (focusTab) byId(view + '-tab').focus();
 }
-const tabNames = ['entries', 'report', 'holidays', 'file-times', 'workspace-activity', 'maintenance'];
+const tabNames = ['entries', 'report', 'holidays', 'file-times', 'workspace-activity', 'fun-metrics', 'maintenance'];
 tabNames.forEach((name, index) => {
  const tab = byId(name + '-tab');
  tab.addEventListener('click', () => setView(name, true));
@@ -701,7 +745,7 @@ window.addEventListener('message', (event) => {
   else { renderYearSelect(); render(); }
  }
  if (message.type === 'fileTimes') { data.fileTimes = message.data.fileTimes; data.activeFile = message.data.activeFile; data.paused = message.data.paused; data.excluded = message.data.excluded; data.activeEligible = message.data.activeEligible; renderFileTimes(); }
- if (message.type === 'workspaceActivity') { data.workspaceActivity = message.data; renderWorkspaceActivity(); }
+ if (message.type === 'workspaceActivity') { data.workspaceActivity = message.data; renderWorkspaceActivity(); renderFunMetrics(); }
  if (message.type === 'maintenanceActionComplete') { setMaintenanceBusy(false); }
  if (message.type === 'maintenanceActionError') {
   setMaintenanceBusy(false);

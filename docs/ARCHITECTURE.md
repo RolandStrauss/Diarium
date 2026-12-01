@@ -29,6 +29,7 @@ flowchart LR
     Floating["floatingTimer.ts"]
     Ownership["storageOwnership.ts"]
     ReportExport["reportExport.ts"]
+    FunMetrics["funMetrics.ts"]
     WorkspaceActivity["workspaceActivity.ts"]
   end
 
@@ -55,6 +56,7 @@ flowchart LR
   Activation --> Ownership
   Activation --> WorkspaceActivity
   Activation --> ReportExport
+  Activation --> FunMetrics
   Tracker --> State
   WorkspaceTracker --> State
   Transfer --> GlobalFile
@@ -75,6 +77,8 @@ flowchart LR
 - `src/timeData.ts` validates manual entries, holidays, dates, times, periods, and Outlook `.ics` events.
 - `src/reportExport.ts` serializes authoritative report state into UTF-8 CSV and
   a distinct versioned report JSON envelope.
+- `src/funMetrics.ts` derives deterministic, non-persistent metric cards from
+  one settled workspace-activity snapshot.
 - `src/webview.ts` builds the main Timesheet panel and validates or drafts webview state.
 - `src/pdfReport.ts` and `src/timeCard.ts` render report and card exports.
 - `src/floatingTimer.ts` displays one snapshot-based timer view.
@@ -127,6 +131,10 @@ The Workspace activity tab derives only from
 debug records and marks disabled or unavailable collectors without reading
 source contents or command definitions.
 
+Fun metrics use the same snapshot. The extension host adds collector
+availability, while `funMetrics.ts` recomputes all cards in memory and never
+reads manual entries, file totals, exports, or source data.
+
 ### Export boundaries
 
 - Timesheet JSON export contains manual entries and public holidays only.
@@ -141,6 +149,8 @@ source contents or command definitions.
 - Workspace-activity JSON is a separate version 1 `diarium-workspace-activity`
   envelope. It omits internal IDs, file paths, task commands, launch data, and
   timestamps for individual executions.
+- Fun metrics are never persisted or exported. Their UI uses settled workspace
+  dates and identifiers already held in the activity snapshot.
 - HTML and PDF card exports contain file basenames, durations, and percentages; they omit directory paths.
 - Timesheet PDF and card PDF generation remain local. Unsupported PDF characters produce an actionable error.
 

@@ -13,6 +13,7 @@ import {
 } from './timeData';
 import { renderReportPdf } from './pdfReport';
 import { createReportCsv, createReportJson } from './reportExport';
+import { createFunMetrics } from './funMetrics';
 import { FileTimeTracker, summarizeFileTime } from './fileTimeTracker';
 import { FloatingTimer } from './floatingTimer';
 import { createHash, randomBytes } from 'node:crypto';
@@ -615,6 +616,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		return;
 	}
 	const fileTimePanels = new Set<vscode.WebviewPanel>();
+	let notifyWorkspaceActivity = (): void => {};
 	let stopping = false;
 	const tracker = fileTimeTracker;
 	const pendingTasks = new Map<vscode.TaskExecution, {
@@ -639,6 +641,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			endedAtMs,
 			result,
 		);
+		notifyWorkspaceActivity();
 	};
 	const taskStartListener = vscode.tasks?.onDidStartTask?.(event => {
 		if (stopping || !workspaceActivityTracker?.isEnabled()) {
@@ -690,6 +693,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			endedAtMs,
 			result,
 		);
+		notifyWorkspaceActivity();
 	};
 	const debugStartListener = vscode.debug?.onDidStartDebugSession?.(session => {
 		if (stopping || !workspaceActivityTracker?.isEnabled()) {
@@ -765,6 +769,7 @@ export function activate(context: vscode.ExtensionContext): void {
 				...resolved,
 				languageId: pending.languageId || 'unknown',
 			}, 'edit');
+			notifyWorkspaceActivity();
 		}, 500);
 		editBurstTimers.set(key, timer);
 	});
@@ -778,6 +783,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			...resolved,
 			languageId,
 		}, 'save');
+		notifyWorkspaceActivity();
 	});
 	const disposeEditBurstTimers = {
 		dispose: (): void => {
@@ -824,6 +830,7 @@ export function activate(context: vscode.ExtensionContext): void {
 				}
 			}
 			workspaceActivityTracker?.setBranches(identities);
+			notifyWorkspaceActivity();
 		};
 		const apiListener = api.onDidChangeState?.(refresh);
 		const dispose = (): void => {
@@ -855,16 +862,31 @@ export function activate(context: vscode.ExtensionContext): void {
 			void vscode.window.showWarningMessage(`Git branch activity is unavailable: ${reason}`);
 		}
 	});
-	const currentWorkspaceActivitySnapshot = () => ({
-		status: workspaceActivityUnavailable || !workspaceActivityTracker
-			? 'unavailable'
-			: workspaceActivityTracker.isEnabled() ? 'enabled' : 'disabled',
-		gitStatus: workspaceGitAvailable ? 'available' : 'unavailable',
-		gitUnavailableReason: workspaceGitAvailable ? '' : workspaceGitUnavailableReason,
-		workspaces: workspaceActivityTracker
-			? summarizeWorkspaceActivity(workspaceActivityTracker.snapshot())
-			: [],
-	});
+	const currentWorkspaceActivitySnapshot = () => {
+		const record = workspaceActivityTracker?.snapshot();
+		const enabled = workspaceActivityTracker?.isEnabled() ?? false;
+		return {
+			status: workspaceActivityUnavailable || !workspaceActivityTracker
+				? 'unavailable'
+				: enabled ? 'enabled' : 'disabled',
+			gitStatus: workspaceGitAvailable ? 'available' : 'unavailable',
+			gitUnavailableReason: workspaceGitAvailable ? '' : workspaceGitUnavailableReason,
+			workspaces: record ? summarizeWorkspaceActivity(record) : [],
+			funMetrics: createFunMetrics(record ?? { version: 1, workspaces: {}, sessions: [] }, {
+				enabled,
+				available: !workspaceActivityUnavailable && !!workspaceActivityTracker,
+				availability: {
+					branches: workspaceGitAvailable ||
+						Object.values(record?.workspaces ?? {}).some(workspace => workspace.branches !== undefined),
+					extensions: enabled,
+					tasks: (enabled && typeof vscode.tasks?.onDidStartTask === 'function') ||
+						Object.values(record?.workspaces ?? {}).some(workspace => workspace.tasks !== undefined),
+					debugSessions: (enabled && typeof vscode.debug?.onDidStartDebugSession === 'function') ||
+						Object.values(record?.workspaces ?? {}).some(workspace => workspace.debugSessions !== undefined),
+				},
+			}),
+		};
+	};
 	const currentSnapshot = () => {
 		const snapshot = tracker.snapshot();
 		return { ...snapshot, excluded: !!snapshot.activeFile && tracker.isExcluded(snapshot.activeFile) };
@@ -995,6 +1017,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			void panel.webview.postMessage({ type: 'workspaceActivity', data });
 		}
 	};
+	notifyWorkspaceActivity = postWorkspaceActivity;
 	const exportWorkspaceActivity = vscode.commands.registerCommand(
 		'time-tracker.exportWorkspaceActivity',
 		async () => {
@@ -1201,6 +1224,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		trackActiveFile();
 		workspaceActivityTracker?.setFocused(vscode.window.state.focused);
 		refreshWorkspaceUsage();
+		postWorkspaceActivity();
 	});
 	const workspaceFoldersListener = vscode.workspace?.onDidChangeWorkspaceFolders?.(() => {
 		workspaceActivityTracker?.setWorkspace(currentWorkspaceIdentity());
@@ -1222,6 +1246,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 		refreshWorkspaceBranches();
 		refreshWorkspaceUsage();
+		postWorkspaceActivity();
 	}) ?? { dispose: () => {} };
 	const fileTimeInterval = setInterval(() => {
 		if (!stopping) {

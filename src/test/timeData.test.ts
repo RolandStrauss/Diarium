@@ -432,6 +432,11 @@ suite('Manual timesheet', () => {
 		assert.strictEqual(report.focused, true);
 		assert.strictEqual(ui.element('entries-tab').tabIndex, -1);
 
+		ui.element('workspace-activity-tab').dispatch('keydown', { key: 'ArrowRight' });
+		assert.strictEqual(ui.element('fun-metrics-view').hidden, false);
+		assert.strictEqual(ui.element('fun-metrics-tab').getAttribute('aria-selected'), 'true');
+		assert.strictEqual(ui.element('fun-metrics-tab').focused, true);
+
 		report.dispatch('keydown', { key: 'End' });
 		assert.strictEqual(ui.element('maintenance-view').hidden, false);
 		assert.strictEqual(ui.element('maintenance-tab').getAttribute('aria-selected'), 'true');
@@ -532,6 +537,7 @@ suite('Manual timesheet', () => {
 		assert.match(html, /id="entries-tab" role="tab" aria-selected="true"[^>]*tabindex="0"/);
 		assert.match(html, /id="report-tab" role="tab" aria-selected="false"[^>]*tabindex="-1"/);
 		assert.match(html, /id="workspace-activity-tab" role="tab" aria-selected="false"/);
+		assert.match(html, /id="fun-metrics-tab" role="tab" aria-selected="false"/);
 		assert.doesNotMatch(html, /id="import-outlook-calendar"/);
 		assert.match(html, /id="maintenance-outlook"[^>]*>Import Outlook Calendar<\/button>/);
 		assert.match(html, /@media \(forced-colors: active\)/);
@@ -539,6 +545,7 @@ suite('Manual timesheet', () => {
 		assert.match(html, /tr\.incomplete[\s\S]*?border-inline-start: 3px solid Highlight/);
 		assert.match(html, /#maintenance-view, \.error, #print-warning/);
 		assert.match(html, /maintenance-export[\s\S]*?Export data/);
+		assert.match(html, /#fun-metrics-view/);
 	});
 
 	test('routes maintenance buttons once and mirrors shared tracking state', () => {
@@ -638,6 +645,66 @@ suite('Manual timesheet', () => {
 		});
 		assert.match(ui.element('workspace-activity-status').textContent, /unavailable/);
 		assert.strictEqual(ui.element('workspace-activity-content').innerHTML, '');
+	});
+
+	test('renders read-only Fun metrics and clears them when tracking is disabled', () => {
+		const ui = frontend();
+		ui.send('state', {
+			entries: {},
+			periodStart: '2026-10-21',
+			hourlyRate: null,
+			fileTimes: {},
+			activeFile: null,
+			workspaceActivity: {
+				status: 'enabled',
+				gitStatus: 'available',
+				gitUnavailableReason: '',
+				workspaces: [],
+				funMetrics: {
+					status: 'enabled',
+					period: { start: '2026-11-28', end: '2026-11-30' },
+					isStale: true,
+					metrics: [{
+						id: 'most-workspace',
+						label: 'Most used workspace',
+						value: '<Private workspace>',
+						detail: '10h 00m',
+						status: 'available',
+					}, {
+						id: 'task-day',
+						label: 'Day with most tasks executed',
+						value: 'Unavailable',
+						detail: 'Task collector is unavailable.',
+						status: 'unavailable',
+					}],
+				},
+			},
+		});
+		ui.element('fun-metrics-tab').dispatch('click');
+		assert.strictEqual(ui.element('fun-metrics-view').hidden, false);
+		assert.match(ui.element('fun-metrics-status').textContent, /Historical settled data/);
+		assert.strictEqual(ui.element('fun-metrics-period').textContent, 'Data period: 2026-11-28 to 2026-11-30');
+		assert.match(ui.element('fun-metrics-content').innerHTML, /&lt;Private workspace&gt;/);
+		assert.doesNotMatch(ui.element('fun-metrics-content').innerHTML, /<Private workspace>/);
+		assert.match(ui.element('fun-metrics-content').innerHTML, /Task collector is unavailable/);
+
+		ui.deliver({
+			type: 'workspaceActivity',
+			data: {
+				status: 'disabled',
+				gitStatus: 'unavailable',
+				gitUnavailableReason: '',
+				workspaces: [],
+				funMetrics: {
+					status: 'disabled',
+					period: undefined,
+					isStale: false,
+					metrics: [],
+				},
+			},
+		});
+		assert.match(ui.element('fun-metrics-status').textContent, /tracking is off/);
+		assert.strictEqual(ui.element('fun-metrics-content').innerHTML, '');
 	});
 
 	test('counts only positive or currently eligible file rows', () => {

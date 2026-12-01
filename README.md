@@ -20,6 +20,9 @@ Run **Time Tracker: Open Timesheet** from the Command Palette.
 - Open **Workspace activity** for one view of those optional collectors. The
   view shows Unknown or unavailable states and never displays source contents,
   file paths, task commands, or launch configuration details.
+- Open **Fun metrics** for read-only streaks, usage leaders, branch and language
+  patterns, task and debug counts, and long-day summaries. It derives only from
+  settled workspace activity and does not score productivity or attendance.
 - Record multiple activity-and-time pairs per date. A time out earlier than time in is treated as an overnight shift.
   Overlapping ranges are allowed and summed independently.
 - Edits to entries and report settings stay as drafts until you choose **Save** or **Discard**.
@@ -104,6 +107,11 @@ Workspace activity is an optional, local-only summary. Enable
   entries, file activity, exclusions, preferences, and existing exports.
 - A failed reset keeps prior durable workspace activity. A successful reset
   starts a new interval for an active, enabled workspace.
+- **Fun metrics** shows 13 read-only cards from settled local history. Long
+  days use a strict threshold of more than 480 minutes, and missing collectors
+  display **Unavailable** instead of guessed zeros.
+- Ties use the earliest date or the first alphabetical name. The tab displays
+  that rule and the earliest-to-latest data period.
 
 ## Time cards
 

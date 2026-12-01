@@ -65,6 +65,20 @@ pending test. Focused extension-host cases verify:
 - configured export folders, cancellation, write failures, and privacy
   boundaries
 
+## Fun metrics functional evidence
+
+On 2026-12-01, the completed plan 021 validation run passed 142 tests with 1
+pending opt-in performance benchmark. Focused cases verify:
+
+- today and yesterday streak boundaries, plus longest streaks
+- strict 480-minute thresholds and Monday-to-Sunday totals across year and DST
+  boundaries
+- stable date and alphabetical tie behavior
+- all 13 cards, reused branches, save rankings, task and debug leaders, and
+  no-debug busiest days
+- disabled clearing, missing collector states, safe rendering, and print
+  exclusion
+
 ## Display limitation
 
 Normal timer and panel refresh code is unchanged. The 1,000-record panel and time-card UI were not manually

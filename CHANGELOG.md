@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   language, task, and debug summaries.
 - Add confirmation-gated workspace-activity JSON export and reset commands.
 - Add CSV and versioned JSON export for saved reporting periods.
+- Add a read-only Fun metrics tab derived from settled workspace activity.
 
 ### Changed
 

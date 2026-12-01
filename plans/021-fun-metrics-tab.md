@@ -1,6 +1,6 @@
 ---
 title: "Plan 021: Add Fun metrics tab"
-status: "Planning"
+status: "Done"
 ---
 
 ## Status
@@ -10,7 +10,7 @@ status: "Planning"
 - Risk: MED
 - Depends on: plans 013-018
 - Category: enhancement
-- Status: TODO
+- Status: DONE
 
 ## Why
 
@@ -107,12 +107,12 @@ Do not persist derived cards. Recompute in memory after workspace snapshots or d
 
 ## Done criteria
 
-- [ ] Fun metrics tab exists in the Timesheet webview.
-- [ ] All 13 metrics use only workspace-activity data.
-- [ ] Streak and eight-hour rules are explicit.
-- [ ] Unavailable and tied values have clear text.
-- [ ] Metrics recompute from shared snapshots only.
-- [ ] Tests, documentation, and architecture match.
+- [x] Fun metrics tab exists in the Timesheet webview.
+- [x] All 13 metrics use only workspace-activity data.
+- [x] Streak and eight-hour rules are explicit.
+- [x] Unavailable and tied values have clear text.
+- [x] Metrics recompute from shared snapshots only.
+- [x] Tests, documentation, and architecture match.
 
 ## STOP conditions
 

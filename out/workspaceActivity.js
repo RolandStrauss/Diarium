@@ -230,7 +230,14 @@ function parseWorkspaceActivity(value) {
                 result: session.result,
             });
         }
-        workspaces[id] = { name: workspace.name, totalSeconds: workspace.totalSeconds, branches, extensions, tasks, debugSessions };
+        workspaces[id] = {
+            name: workspace.name,
+            totalSeconds: workspace.totalSeconds,
+            ...(workspace.branches !== undefined ? { branches } : {}),
+            ...(workspace.extensions !== undefined ? { extensions } : {}),
+            ...(workspace.tasks !== undefined ? { tasks } : {}),
+            ...(workspace.debugSessions !== undefined ? { debugSessions } : {}),
+        };
     }
     const sessions = [];
     for (const session of value.sessions) {
@@ -341,16 +348,24 @@ class WorkspaceActivityTracker {
                 {
                     name: workspace.name,
                     totalSeconds: workspace.totalSeconds,
-                    branches: Object.fromEntries(Object.entries(workspace.branches ?? {}).map(([key, branch]) => [
-                        key,
-                        { ...branch },
-                    ])),
-                    extensions: Object.fromEntries(Object.entries(workspace.extensions ?? {}).map(([key, extension]) => [
-                        key,
-                        { ...extension },
-                    ])),
-                    tasks: (workspace.tasks ?? []).map(task => ({ ...task })),
-                    debugSessions: (workspace.debugSessions ?? []).map(session => ({ ...session })),
+                    ...(workspace.branches !== undefined ? {
+                        branches: Object.fromEntries(Object.entries(workspace.branches).map(([key, branch]) => [
+                            key,
+                            { ...branch },
+                        ])),
+                    } : {}),
+                    ...(workspace.extensions !== undefined ? {
+                        extensions: Object.fromEntries(Object.entries(workspace.extensions).map(([key, extension]) => [
+                            key,
+                            { ...extension },
+                        ])),
+                    } : {}),
+                    ...(workspace.tasks !== undefined
+                        ? { tasks: workspace.tasks.map(task => ({ ...task })) }
+                        : {}),
+                    ...(workspace.debugSessions !== undefined
+                        ? { debugSessions: workspace.debugSessions.map(session => ({ ...session })) }
+                        : {}),
                 },
             ])),
             sessions: this.record.sessions.map(session => ({ ...session })),
