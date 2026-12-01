@@ -837,10 +837,10 @@ suite('Report actions', () => {
         const once = await (0, promises_1.readFile)(path.join(directory, 'timesheet.json'), 'utf8');
         await result.commands.get('time-tracker.importTimesheet')();
         assert.strictEqual(await (0, promises_1.readFile)(path.join(directory, 'timesheet.json'), 'utf8'), once);
-        assert.ok(result.information.some(message => /1 entries and 1 holidays added/.test(message)));
-        assert.ok(result.information.some(message => /0 entries and 0 holidays added/.test(message)));
+        assert.ok(result.information.some(message => /1 entries and 1 holidays added; 0 conflicting entries skipped/.test(message)));
+        assert.ok(result.information.some(message => /0 entries and 0 holidays added; 0 conflicting entries skipped/.test(message)));
     });
-    test('cancels import and rejects conflicting IDs without changing durable data', async () => {
+    test('cancels import and skips conflicting IDs without changing durable data', async () => {
         const existingId = 'a'.repeat(32);
         const local = {
             entries: {
@@ -855,12 +855,20 @@ suite('Report actions', () => {
         const statePath = path.join(directory, 'timesheet.json');
         await (0, promises_1.writeFile)(statePath, JSON.stringify(local, null, 2));
         const importPath = path.join(directory, 'import.json');
+        const added = {
+            id: 'b'.repeat(32),
+            date: '2026-11-02',
+            task: 'Imported',
+            timeIn: '10:00',
+            timeOut: '11:00',
+        };
         const conflict = {
             kind: 'time-tracker-timesheet',
             schemaVersion: 1,
             exportedAt: '2026-11-20T20:00:00.000Z',
             entries: {
                 '2026-11-01': [{ ...local.entries['2026-11-01'][0], task: 'Conflict' }],
+                '2026-11-02': [added],
             },
             holidays: [],
         };
@@ -869,11 +877,15 @@ suite('Report actions', () => {
         await cancelled.commands.get('time-tracker.importTimesheet')();
         assert.strictEqual(await (0, promises_1.readFile)(statePath, 'utf8'), JSON.stringify(local, null, 2));
         await cancelled.deactivate();
-        const rejected = await openTracker(undefined, undefined, { skipOpen: true, importPath, confirmImport: true });
-        await rejected.commands.get('time-tracker.importTimesheet')();
-        assert.strictEqual(await (0, promises_1.readFile)(statePath, 'utf8'), JSON.stringify(local, null, 2));
-        assert.ok(rejected.errors.some(message => /conflicts with a local entry/.test(message)));
-        await rejected.deactivate();
+        const imported = await openTracker(undefined, undefined, { skipOpen: true, importPath, confirmImport: true });
+        await imported.commands.get('time-tracker.importTimesheet')();
+        const after = JSON.parse(await (0, promises_1.readFile)(statePath, 'utf8'));
+        assert.deepStrictEqual(after.entries['2026-11-01'], local.entries['2026-11-01']);
+        assert.deepStrictEqual(after.entries['2026-11-02'], [added]);
+        assert.deepStrictEqual(imported.errors, []);
+        assert.ok(imported.information.some(message => /1 entries and 0 holidays added; 1 conflicting entries skipped/.test(message)));
+        assert.ok(imported.warnings.some(message => /1 conflicting entries will be skipped/.test(message)));
+        await imported.deactivate();
     });
 });
 //# sourceMappingURL=reportActions.test.js.map

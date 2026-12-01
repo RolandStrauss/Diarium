@@ -62,7 +62,7 @@ manual entries and public holidays between VS Code profiles or machines.
   Review it before sharing because those descriptions can be sensitive.
 - Imports merge into the local timesheet. Repeating the same import adds nothing.
 - Existing local entries, reporting period, and hourly rate stay unchanged.
-- A conflicting entry identifier rejects the complete import without replacing local data.
+- Conflicting entry versions are skipped. The import adds all other entries and holidays while keeping local data unchanged.
 - Automatic file paths, durations, exclusions, reports, and source contents are not exported or imported.
 - Files larger than 5 MiB and unsupported schema versions are rejected.
 - Configure `diarium.exportDirectory` for a default export folder,

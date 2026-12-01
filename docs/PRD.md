@@ -62,7 +62,7 @@ These observations describe the active working-tree code, not verified release b
 - **Manual storage:** A JSON file in extension global storage holds entries and preferences. Older
   `time-tracker.data` state is read when the file is absent.
 - **Portable timesheets:** Versioned JSON export includes manual entries and public holidays. Import validates
-  the complete file, requires confirmation, and merges only non-conflicting records through the manual store.
+  the complete file, requires confirmation, and merges non-conflicting records through the manual store.
 - **Reporting:** Print opens a locally generated landscape A4 PDF in an external viewer; another action saves PDF.
 - **File tracking:** Focused local files accrue elapsed time, including idle time. Pause, switches, focus,
   checkpoints, and shutdown settle intervals.
@@ -261,10 +261,10 @@ Requirements apply to the release target. A baseline observation in section 4 do
 - Validate the complete import before mutation. Reject malformed JSON, unsupported versions, invalid timestamps,
   invalid records, duplicate IDs, and files larger than 5 MiB. Never pass through unsupported top-level fields.
 - Import through the same serialized manual-store writer used by normal edits. Require modal confirmation with
-  added-entry and added-holiday counts. Cancellation writes nothing and reports no success.
+  added-entry, added-holiday, and skipped-conflict counts. Cancellation writes nothing and reports no success.
 - Keep local entries, reporting period, and hourly rate. Add only records not already present. Treat an identical
-  entry ID and value as already imported, add missing holidays once, and reject the complete import when an entry
-  ID conflicts with a different local value.
+  entry ID and value as already imported, add missing holidays once, and skip an entry whose ID conflicts with
+  a different local value. Continue importing non-conflicting records and keep the local version.
 - Confirm export only after the user-selected file is written. On import or export failure, show an actionable
   error and retain the previous durable data. Warn users that activity and holiday descriptions can be sensitive.
 
@@ -311,8 +311,8 @@ These are acceptance targets, not observed measurements or business metrics.
   representation limitation without claiming success. Card exports match the preview snapshot and include every
   counted file.
 - Timesheet export round-trips every manual entry and holiday without preferences or file-activity data.
-  Repeated import adds nothing, conflicts reject the complete operation, and cancellation or failure preserves
-  local durable data.
+  Repeated import adds nothing, conflicts preserve the local version without blocking other records, and
+  cancellation or failure preserves local durable data.
 - With 1,000 seeded file records, snapshot and card generation each complete within 200 ms on a documented
   reference machine. Record hardware, operating system, VS Code version, input, and timing method.
 

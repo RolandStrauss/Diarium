@@ -118,18 +118,30 @@ suite('Timesheet transfer', () => {
         assert.strictEqual((0, extension_1.mergeTimesheetTransfer)(merged.state, imported).addedHolidays, 0);
         assert.deepStrictEqual(first.entries['2026-11-01'], [entry], 'The local input must not be mutated');
     });
-    test('rejects a conflicting entry ID without mutating local state', () => {
+    test('skips conflicting entry IDs while adding non-conflicting records', () => {
         const before = JSON.stringify(first);
+        const added = {
+            id: 'b'.repeat(32),
+            date: '2026-11-02',
+            task: 'Imported',
+            timeIn: '10:00',
+            timeOut: '11:00',
+        };
         const conflict = {
             entries: {
                 '2026-11-01': [{
                         ...first.entries['2026-11-01'][0],
                         task: 'Changed elsewhere',
                     }],
+                '2026-11-02': [added],
             },
             holidays: [],
         };
-        assert.throws(() => (0, extension_1.mergeTimesheetTransfer)(first, conflict), /conflicts with a local entry/);
+        const merged = (0, extension_1.mergeTimesheetTransfer)(first, conflict);
+        assert.strictEqual(merged.addedEntries, 1);
+        assert.strictEqual(merged.skippedEntries, 1);
+        assert.deepStrictEqual(merged.state.entries['2026-11-01'], first.entries['2026-11-01']);
+        assert.deepStrictEqual(merged.state.entries['2026-11-02'], [added]);
         assert.strictEqual(JSON.stringify(first), before);
     });
 });

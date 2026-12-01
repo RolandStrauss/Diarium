@@ -75,6 +75,7 @@ export interface TimesheetMergeResult {
 	state: TrackerState;
 	addedEntries: number;
 	addedHolidays: number;
+	skippedEntries: number;
 }
 
 let fileTimeTracker: FileTimeTracker | undefined;
@@ -295,12 +296,13 @@ export function mergeTimesheetTransfer(
 	);
 	const entries = copyTransferEntries(state.entries);
 	let addedEntries = 0;
+	let skippedEntries = 0;
 	for (const [date, rows] of Object.entries(imported.entries)) {
 		for (const entry of rows) {
 			const local = localById.get(entry.id);
 			if (local) {
 				if (!sameEntry(local, entry)) {
-					throw new Error(`Imported entry ${entry.id} conflicts with a local entry. Import was not applied.`);
+					skippedEntries++;
 				}
 				continue;
 			}
@@ -324,6 +326,7 @@ export function mergeTimesheetTransfer(
 		state: addedEntries || addedHolidays ? { ...state, entries, holidays } : state,
 		addedEntries,
 		addedHolidays,
+		skippedEntries,
 	};
 }
 
@@ -936,7 +939,8 @@ export function activate(context: vscode.ExtensionContext): void {
 			const preview = mergeTimesheetTransfer(await getState(), imported);
 			const answer = await vscode.window.showWarningMessage(
 				`Import ${preview.addedEntries} new entries and ${preview.addedHolidays} new holidays? ` +
-				'Existing timesheet entries and preferences will be kept.',
+				`${preview.skippedEntries} conflicting entries will be skipped and existing local entries will be kept. ` +
+				'Preferences will be kept.',
 				{ modal: true },
 				'Import',
 			);
@@ -949,7 +953,8 @@ export function activate(context: vscode.ExtensionContext): void {
 				return applied.state;
 			});
 			void vscode.window.showInformationMessage(
-				`Timesheet import complete: ${applied!.addedEntries} entries and ${applied!.addedHolidays} holidays added.`,
+				`Timesheet import complete: ${applied!.addedEntries} entries and ${applied!.addedHolidays} holidays added; ` +
+				`${applied!.skippedEntries} conflicting entries skipped because local entries were kept.`,
 			);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);

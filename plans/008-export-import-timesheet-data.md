@@ -136,11 +136,11 @@ Merge with the current state through `changeState()`:
 - Keep existing local entries.
 - Add imported entries whose IDs do not exist locally.
 - Ignore imported entries whose IDs and content exactly match local entries.
-- Reject the whole import if an ID already exists with different content.
+- Skip imported entries whose IDs already exist with different content and keep the local versions.
 - Keep existing holidays and add only missing date/name pairs.
 - Keep local period and hourly-rate preferences.
 
-Require a modal confirmation that shows added-entry and added-holiday counts. On cancellation, write nothing.
+Require a modal confirmation that shows added-entry, added-holiday, and skipped-conflict counts. On cancellation, write nothing.
 If merge validation or persistence fails, retain the previous durable state and show an actionable error.
 
 **Verify**: A repeated import adds nothing, and an ID conflict changes nothing.
@@ -176,7 +176,7 @@ Update `README.md` with the two commands, privacy warning, repeat-import behavio
 - Import cancellation, success, invalid JSON, oversized input, and write failure.
 - Merge into empty and populated stores.
 - Repeated identical import is idempotent.
-- Conflicting entry ID rejects the complete import.
+- Conflicting entry IDs are skipped while non-conflicting records are imported.
 - Holidays merge without duplicates.
 - Local period and hourly rate remain unchanged.
 - Existing panels and storage-write queue observe only one durable state broadcast.
@@ -189,7 +189,7 @@ Update `README.md` with the two commands, privacy warning, repeat-import behavio
 - [x] Import validates the complete file before mutation.
 - [x] Import merges atomically and leaves local preferences unchanged.
 - [x] Repeated imports are idempotent.
-- [x] Conflicting IDs reject the complete import without data loss.
+- [x] Conflicting IDs preserve local entries without blocking non-conflicting records.
 - [x] Import/export work without an open webview.
 - [x] File-activity data, exclusions, and source contents are never exported.
 - [x] Cancellation, malformed data, oversized data, and write failure paths are tested.

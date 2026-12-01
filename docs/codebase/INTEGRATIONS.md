@@ -31,7 +31,8 @@ The project has no database server or remote data store.
 
 - Storage writes are serialized and use validation before replacement.
 - Manual state loading validates entries, periods, hourly rate, and holidays before use.
-- Timesheet imports reject unsupported schema, duplicate/conflicting identifiers, oversize files, and malformed JSON.
+- Timesheet imports reject unsupported schema, duplicate identifiers, oversize files, and malformed JSON.
+  Conflicting entry versions preserve local entries while non-conflicting records continue importing.
 - Storage ownership prevents two active hosts from mutating shared stores.
 - Report and import operations return actionable errors instead of silently replacing data.
 - `[TODO] No retry/backoff policy or network timeout policy is applicable because the active integration set is local.`
