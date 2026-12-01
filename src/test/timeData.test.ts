@@ -531,6 +531,7 @@ suite('Manual timesheet', () => {
 		assert.match(html, /role="tablist" aria-label="Timesheet views"/);
 		assert.match(html, /id="entries-tab" role="tab" aria-selected="true"[^>]*tabindex="0"/);
 		assert.match(html, /id="report-tab" role="tab" aria-selected="false"[^>]*tabindex="-1"/);
+		assert.match(html, /id="workspace-activity-tab" role="tab" aria-selected="false"/);
 		assert.doesNotMatch(html, /id="import-outlook-calendar"/);
 		assert.match(html, /id="maintenance-outlook"[^>]*>Import Outlook Calendar<\/button>/);
 		assert.match(html, /@media \(forced-colors: active\)/);
@@ -548,6 +549,8 @@ suite('Manual timesheet', () => {
 			['maintenance-toggle', 'time-tracker.toggleTracking'],
 			['maintenance-exclusions', 'time-tracker.manageExclusions'],
 			['maintenance-reset', 'time-tracker.resetFileTimes'],
+			['maintenance-workspace-export', 'time-tracker.exportWorkspaceActivity'],
+			['maintenance-workspace-reset', 'time-tracker.resetWorkspaceActivity'],
 			['maintenance-timer', 'time-tracker.showFloatingTimer'],
 			['maintenance-card', 'time-tracker.openTimeCard'],
 		];
@@ -584,6 +587,57 @@ suite('Manual timesheet', () => {
 		assert.strictEqual(ui.element('maintenance-tracking-status').textContent, 'Automatic tracking paused');
 		ui.deliver({ type: 'maintenanceActionError', message: 'Action failed' });
 		assert.strictEqual(ui.element('maintenance-error').textContent, 'Action failed');
+	});
+
+	test('renders workspace collectors with safe text and clear partial states', () => {
+		const ui = frontend();
+		ui.send('state', {
+			entries: {},
+			periodStart: '2026-10-21',
+			hourlyRate: null,
+			fileTimes: {},
+			activeFile: null,
+			workspaceActivity: {
+				status: 'enabled',
+				gitStatus: 'unavailable',
+				gitUnavailableReason: 'Git extension missing',
+				workspaces: [{
+					name: '<Private workspace>',
+					totalSeconds: 3661,
+					branches: [],
+					extensions: [{
+						displayName: 'TypeScript',
+						languageId: 'typescript',
+						editCount: 7,
+						saveCount: 3,
+					}],
+					tasks: [{ name: 'Build', executionCount: 2, totalSeconds: 90 }],
+					debugSessions: [{ name: 'Unknown', executionCount: 1, totalSeconds: 30 }],
+				}],
+			},
+		});
+		ui.element('workspace-activity-tab').dispatch('click');
+		assert.strictEqual(ui.element('workspace-activity-view').hidden, false);
+		assert.match(ui.element('workspace-activity-status').textContent, /tracking is on/);
+		assert.match(ui.element('workspace-activity-content').innerHTML, /&lt;Private workspace&gt;/);
+		assert.doesNotMatch(ui.element('workspace-activity-content').innerHTML, /<Private workspace>/);
+		assert.match(ui.element('workspace-activity-content').innerHTML, /1h 01m/);
+		assert.match(ui.element('workspace-activity-content').innerHTML, /Git branch activity unavailable: Git extension missing/);
+		assert.match(ui.element('workspace-activity-content').innerHTML, /TypeScript/);
+		assert.match(ui.element('workspace-activity-content').innerHTML, /Build/);
+		assert.match(ui.element('workspace-activity-content').innerHTML, /Unknown/);
+
+		ui.deliver({
+			type: 'workspaceActivity',
+			data: {
+				status: 'unavailable',
+				gitStatus: 'unavailable',
+				gitUnavailableReason: '',
+				workspaces: [],
+			},
+		});
+		assert.match(ui.element('workspace-activity-status').textContent, /unavailable/);
+		assert.strictEqual(ui.element('workspace-activity-content').innerHTML, '');
 	});
 
 	test('counts only positive or currently eligible file rows', () => {

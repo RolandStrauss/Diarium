@@ -14,6 +14,12 @@ Run **Time Tracker: Open Timesheet** from the Command Palette.
 - File activity uses VS Code extension storage across workspaces. It stores
   local file paths and durations. It does not track untitled or virtual files,
   and it stays separate from daily entries and PDF reports.
+- Enable `diarium.workspaceActivity.enabled` to collect focused workspace open
+  time, Git branch time, language extension edit and save counts, task runs, and
+  debug sessions. Collection stays local and is disabled by default.
+- Open **Workspace activity** for one view of those optional collectors. The
+  view shows Unknown or unavailable states and never displays source contents,
+  file paths, task commands, or launch configuration details.
 - Record multiple activity-and-time pairs per date. A time out earlier than time in is treated as an overnight shift.
   Overlapping ranges are allowed and summed independently.
 - Edits to entries and report settings stay as drafts until you choose **Save** or **Discard**.
@@ -34,9 +40,10 @@ Run **Time Tracker: Open Timesheet** from the Command Palette.
 - Incomplete time pairs are highlighted and excluded from totals. Entries and preferences are saved as JSON in VS Code extension storage and persist across restarts; existing extension-stored data is migrated automatically.
 - The timesheet tabs support keyboard arrow, Home, and End navigation. Validation errors move focus to the affected
   field, and running, paused, excluded, and waiting states are announced as text.
-- **Maintenance** brings timesheet import/export, file-tracking pause/resume, exclusions, reset, floating timer,
-  Outlook Calendar import, and time-card preview together. Existing confirmations and Command Palette
-  commands remain available.
+- **Maintenance** brings timesheet import/export, file-tracking pause/resume,
+  exclusions, reset, workspace-activity export and reset, floating timer,
+  Outlook Calendar import, and time-card preview together. Existing confirmations
+  and Command Palette commands remain available.
 - Timesheet and timer webviews follow VS Code light and dark colors. All webviews include high-contrast fallbacks.
   Time-card motion stops for reduced-motion preferences, and print output uses readable grayscale.
 
@@ -71,6 +78,24 @@ manual entries and public holidays between VS Code profiles or machines.
 - Settings accept absolute paths or paths relative to one local workspace folder.
   Empty or invalid settings keep the normal OS picker. Settings stay local and the extension never creates
   configured folders.
+
+## Workspace activity
+
+Workspace activity is an optional, local-only summary. Enable
+`diarium.workspaceActivity.enabled` in VS Code settings to start collection.
+
+- The **Workspace activity** tab groups open duration, branch duration,
+  extension and language counts, task executions, and debug sessions by
+  workspace.
+- **Export workspace activity** creates a separate versioned UTF-8 JSON file.
+  It warns that workspace and Git branch names may be sensitive.
+- The export omits internal identifiers, file paths, source contents, task
+  commands, launch configuration data, environment variables, and debug
+  expressions.
+- **Reset workspace activity** requires modal confirmation. It preserves manual
+  entries, file activity, exclusions, preferences, and existing exports.
+- A failed reset keeps prior durable workspace activity. A successful reset
+  starts a new interval for an active, enabled workspace.
 
 ## Time cards
 

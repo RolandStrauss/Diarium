@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WorkspaceActivityTracker = void 0;
+exports.summarizeWorkspaceActivity = summarizeWorkspaceActivity;
+exports.createWorkspaceActivityExport = createWorkspaceActivityExport;
 exports.createTaskIdentity = createTaskIdentity;
 exports.createDebugIdentity = createDebugIdentity;
 exports.resolveLanguageExtension = resolveLanguageExtension;
@@ -11,12 +13,71 @@ exports.getBranchLabel = getBranchLabel;
 exports.summarizeWorkspaceUsage = summarizeWorkspaceUsage;
 exports.splitWorkspaceInterval = splitWorkspaceInterval;
 const node_crypto_1 = require("node:crypto");
+function summarizeWorkspaceActivity(record) {
+    return Object.entries(record.workspaces)
+        .map(([, workspace]) => {
+        const branches = new Map();
+        for (const branch of Object.values(workspace.branches ?? {})) {
+            const existing = branches.get(branch.name);
+            branches.set(branch.name, {
+                name: branch.name,
+                totalSeconds: (existing?.totalSeconds ?? 0) + branch.totalSeconds,
+            });
+        }
+        const tasks = new Map();
+        for (const task of workspace.tasks ?? []) {
+            const existing = tasks.get(task.taskKey);
+            tasks.set(task.taskKey, {
+                name: task.name,
+                executionCount: (existing?.executionCount ?? 0) + 1,
+                totalSeconds: (existing?.totalSeconds ?? 0) + task.seconds,
+            });
+        }
+        const debugSessions = new Map();
+        for (const session of workspace.debugSessions ?? []) {
+            const existing = debugSessions.get(session.debugKey);
+            debugSessions.set(session.debugKey, {
+                name: session.name,
+                executionCount: (existing?.executionCount ?? 0) + 1,
+                totalSeconds: (existing?.totalSeconds ?? 0) + session.seconds,
+            });
+        }
+        return {
+            name: workspace.name,
+            totalSeconds: workspace.totalSeconds,
+            branches: [...branches.values()].sort((left, right) => right.totalSeconds - left.totalSeconds ||
+                left.name.localeCompare(right.name)),
+            extensions: Object.values(workspace.extensions ?? {}).map(extension => ({
+                displayName: extension.displayName,
+                languageId: extension.languageId,
+                editCount: extension.editCount,
+                saveCount: extension.saveCount,
+            })).sort((left, right) => left.displayName.localeCompare(right.displayName) ||
+                left.languageId.localeCompare(right.languageId)),
+            tasks: [...tasks.values()].sort((left, right) => right.executionCount - left.executionCount ||
+                left.name.localeCompare(right.name)),
+            debugSessions: [...debugSessions.values()].sort((left, right) => right.executionCount - left.executionCount || left.name.localeCompare(right.name)),
+        };
+    })
+        .sort((left, right) => right.totalSeconds - left.totalSeconds || left.name.localeCompare(right.name));
+}
+function createWorkspaceActivityExport(record, exportedAt = new Date().toISOString()) {
+    if (!isIsoTimestamp(exportedAt)) {
+        throw new Error('Invalid workspace activity export timestamp.');
+    }
+    return {
+        kind: 'diarium-workspace-activity',
+        schemaVersion: 1,
+        exportedAt,
+        workspaces: summarizeWorkspaceActivity(record),
+    };
+}
 function isPlainObject(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
         return false;
     }
     const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
+    return prototype === Object.prototype || prototype === null || Object.getPrototypeOf(prototype) === null;
 }
 function isLocalDate(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -266,6 +327,7 @@ class WorkspaceActivityTracker {
     branchIdentities = new Map();
     liveBranches = new Map();
     pendingWrites = Promise.resolve();
+    resetPromise;
     constructor(stored, persist, now = Date.now) {
         this.persist = persist;
         this.now = now;
@@ -454,6 +516,33 @@ class WorkspaceActivityTracker {
         });
         this.record.workspaces[workspaceIdentity.id] = workspace;
         void this.persistRecord();
+    }
+    reset() {
+        if (this.resetPromise) {
+            return this.resetPromise;
+        }
+        const empty = {
+            version: 1,
+            workspaces: Object.create(null),
+            sessions: [],
+        };
+        const write = this.pendingWrites.then(async () => {
+            await this.persist(empty);
+        });
+        this.pendingWrites = write.then(() => undefined, () => undefined);
+        const operation = write.then(() => {
+            const now = this.now();
+            this.record = empty;
+            this.live = this.enabled && this.focused && this.workspaceIdentity
+                ? { identity: this.workspaceIdentity, startedAtMs: now }
+                : undefined;
+            this.liveBranches.clear();
+            this.startLiveBranches(now);
+        }).finally(() => {
+            this.resetPromise = undefined;
+        });
+        this.resetPromise = operation;
+        return operation;
     }
     shutdown() {
         const now = this.now();

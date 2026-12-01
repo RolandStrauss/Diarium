@@ -52,7 +52,7 @@ suite('Extension Test Suite', () => {
     });
     test('activates in the extension host and registers every manifest command', async () => {
         const extension = vscode.extensions.all.find(candidate => candidate.packageJSON.name === 'Diarium'
-            && candidate.packageJSON.publisher === 'ferraria');
+            && candidate.packageJSON.publisher === 'RolandStrauss');
         assert.ok(extension);
         const commandIds = await vscode.commands.getCommands(true);
         for (const commandId of [
@@ -65,6 +65,8 @@ suite('Extension Test Suite', () => {
             'time-tracker.resetFileTimes',
             'time-tracker.exportTimesheet',
             'time-tracker.importTimesheet',
+            'time-tracker.exportWorkspaceActivity',
+            'time-tracker.resetWorkspaceActivity',
         ]) {
             assert.ok(commandIds.includes(commandId), `Missing command: ${commandId}`);
         }

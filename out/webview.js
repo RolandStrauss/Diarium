@@ -64,6 +64,14 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 .maintenance-card h2 { font-size: 14px; margin: 0 0 6px; }
 .maintenance-card p { color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
 .maintenance-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace-activity-grid { display: grid; gap: 16px; padding-bottom: 16px; }
+.workspace-activity-card { border: 1px solid var(--line); padding: 14px; overflow: auto; }
+.workspace-activity-card h3 { font-size: 15px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.workspace-activity-card h4 { font-size: 13px; margin: 16px 0 6px; }
+.workspace-activity-card table { min-width: 560px; margin-top: 6px; }
+.workspace-activity-card th { position: static; }
+.workspace-activity-card .duration { text-align: right; }
+.workspace-activity-total { margin-bottom: 8px; }
 #tracked-active-file { overflow-wrap: anywhere; }
 #file-times-table td.file { overflow-wrap: anywhere; }
 #report-table { min-width: 640px; }
@@ -87,7 +95,7 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 	body { padding: 0; color: #111; background: #fff; font: 8pt Arial, sans-serif; }
 	header { position: static; border: 0; padding: 0; }
 	h1 { font-size: 14pt; margin: 0 0 4mm; color: #111; }
-	.tabs, .screen-only, #entries-view, #holidays-view, #file-times-view, #maintenance-view, .error, #print-warning { display: none !important; }
+	.tabs, .screen-only, #entries-view, #holidays-view, #file-times-view, #workspace-activity-view, #maintenance-view, .error, #print-warning { display: none !important; }
 	#report-view { display: block !important; }
 	.table-wrap { overflow: visible; max-height: none; }
 	.report-heading { padding: 0 0 2mm; }
@@ -112,6 +120,7 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <button id="report-tab" role="tab" aria-selected="false" aria-controls="report-view" tabindex="-1">Period report</button>
 <button id="holidays-tab" role="tab" aria-selected="false" aria-controls="holidays-view" tabindex="-1">Public holidays</button>
 <button id="file-times-tab" role="tab" aria-selected="false" aria-controls="file-times-view" tabindex="-1">File activity</button>
+<button id="workspace-activity-tab" role="tab" aria-selected="false" aria-controls="workspace-activity-view" tabindex="-1">Workspace activity</button>
 <button id="maintenance-tab" role="tab" aria-selected="false" aria-controls="maintenance-view" tabindex="-1">Maintenance</button>
 </nav>
 </header>
@@ -175,6 +184,11 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <tbody id="file-times-body"></tbody>
 </table></div>
 </section>
+<section id="workspace-activity-view" class="view" role="tabpanel" aria-labelledby="workspace-activity-tab" hidden>
+<div class="toolbar"><div><h2>Workspace activity</h2><p class="subtle">Local workspace usage from the optional collectors. This view contains no source contents, file paths, task commands, or launch configuration data.</p></div></div>
+<p id="workspace-activity-status" class="subtle" role="status"></p>
+<div id="workspace-activity-content" class="workspace-activity-grid"></div>
+</section>
 <section id="report-view" class="view" role="tabpanel" aria-labelledby="report-tab" hidden>
 <div class="period-controls screen-only">
 <label>Period start<input id="period-start" type="date" aria-label="Period start date" aria-describedby="report-error"></label>
@@ -224,6 +238,14 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <button id="maintenance-card" type="button">Preview time card</button>
 </div>
 </section>
+<section class="maintenance-card" aria-labelledby="maintenance-workspace-activity-heading">
+<h2 id="maintenance-workspace-activity-heading">Workspace activity</h2>
+<p>Export or reset optional workspace, branch, language, task, and debug summaries. Exports include workspace and branch names.</p>
+<div class="maintenance-actions">
+<button id="maintenance-workspace-export" class="primary" type="button">Export workspace activity</button>
+<button id="maintenance-workspace-reset" type="button">Reset workspace activity</button>
+</div>
+</section>
 </div>
 <div id="maintenance-error" class="error" role="alert" aria-live="assertive"></div>
 </section>
@@ -231,7 +253,7 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <script nonce="${scriptNonce}">
 const vscode = acquireVsCodeApi();
 const byId = (id) => document.getElementById(id);
-let data = { entries: {}, holidays: [], periodStart: '2026-10-21', periodEnd: '2026-11-20', hourlyRate: null, fileTimes: {}, activeFile: null, paused: false, excluded: false };
+let data = { entries: {}, holidays: [], periodStart: '2026-10-21', periodEnd: '2026-11-20', hourlyRate: null, fileTimes: {}, activeFile: null, paused: false, excluded: false, workspaceActivity: { status: 'disabled', gitStatus: 'unavailable', gitUnavailableReason: '', workspaces: [] } };
 const drafts = {}; const pendingFormEntries = {};
 let periodDraft = null; let rateDraft = null; let renderPending = false; let nextRequestId = 0;
 let maintenanceActionPending = false;
@@ -260,6 +282,7 @@ function periodEnd(value) {
 }
 function minutes(entry) { if (!entry || !entry.timeIn || !entry.timeOut) return null; const a = entry.timeIn.match(/^([01]\\d|2[0-3]):([0-5]\\d)$/); const b = entry.timeOut.match(/^([01]\\d|2[0-3]):([0-5]\\d)$/); if (!a || !b) return null; const start = Number(a[1]) * 60 + Number(a[2]); let end = Number(b[1]) * 60 + Number(b[2]); if (end < start) end += 1440; return end - start; }
 function durationText(value) { return Math.floor(value / 60) + 'h ' + String(value % 60).padStart(2, '0') + 'm'; }
+function workspaceDurationText(seconds) { return durationText(Math.floor(Number(seconds || 0) / 60)); }
 function setError(id, message) { byId(id).textContent = message || ''; }
 function entriesFor(date) {
  const value = data.entries[date];
@@ -412,6 +435,41 @@ function renderFileTimes() {
   ? files.map(([file, milliseconds]) => '<tr><td class="file">' + esc(file) + '</td><td class="duration">' + durationText(Math.floor(milliseconds / 60000)) + '</td><td>' + (file === data.activeFile ? (data.excluded ? 'Excluded' : data.paused ? 'Paused' : 'Active') : '') + '</td></tr>').join('')
   : '<tr><td colspan="3" class="subtle">No files tracked yet.</td></tr>';
 }
+function workspaceRows(rows, columns, emptyText) {
+ if (!rows.length) return '<tr><td colspan="' + columns + '" class="subtle">' + esc(emptyText) + '</td></tr>';
+ return rows.map((row) => '<tr>' + row.map((cell, index) => '<td' + (index > 0 ? ' class="duration"' : '') + '>' + esc(cell) + '</td>').join('') + '</tr>').join('');
+}
+function renderWorkspaceActivity() {
+ const activity = data.workspaceActivity || { status: 'disabled', gitStatus: 'unavailable', gitUnavailableReason: '', workspaces: [] };
+ const workspaces = Array.isArray(activity.workspaces) ? activity.workspaces : [];
+ if (activity.status === 'unavailable') {
+  byId('workspace-activity-status').textContent = 'Workspace activity is unavailable. Existing data was not changed.';
+  byId('workspace-activity-content').innerHTML = '';
+  return;
+ }
+ byId('workspace-activity-status').textContent = activity.status === 'disabled'
+  ? (workspaces.length ? 'Workspace tracking is off. Saved activity remains available below.' : 'Workspace tracking is off. Enable diarium.workspaceActivity.enabled to start local collection.')
+  : (workspaces.length ? 'Workspace tracking is on. Durations update after the next checkpoint.' : 'Workspace tracking is on. No activity has been recorded yet.');
+ byId('workspace-activity-content').innerHTML = workspaces.map((workspace) => {
+  const branches = Array.isArray(workspace.branches) ? workspace.branches : [];
+  const extensions = Array.isArray(workspace.extensions) ? workspace.extensions : [];
+  const tasks = Array.isArray(workspace.tasks) ? workspace.tasks : [];
+  const debugSessions = Array.isArray(workspace.debugSessions) ? workspace.debugSessions : [];
+  const branchEmpty = activity.gitStatus === 'available'
+   ? 'No Git branch activity recorded for this workspace.'
+   : 'Git branch activity unavailable' + (activity.gitUnavailableReason ? ': ' + activity.gitUnavailableReason : '.');
+  return '<article class="workspace-activity-card"><h3>' + esc(workspace.name || 'Unknown workspace') + '</h3>' +
+   '<div class="metric workspace-activity-total"><strong>' + esc(workspaceDurationText(workspace.totalSeconds)) + '</strong><span>open duration</span></div>' +
+   '<h4>Git branches</h4><div><table aria-label="Git branch activity for ' + esc(workspace.name || 'Unknown workspace') + '"><thead><tr><th scope="col">Branch</th><th scope="col">Duration</th></tr></thead><tbody>' +
+   workspaceRows(branches.map((branch) => [branch.name || 'Unknown', workspaceDurationText(branch.totalSeconds)]), 2, branchEmpty) + '</tbody></table></div>' +
+   '<h4>Extensions and languages</h4><div><table aria-label="Extension and language activity"><thead><tr><th scope="col">Extension</th><th scope="col">Language</th><th scope="col">Edits</th><th scope="col">Saves</th></tr></thead><tbody>' +
+   workspaceRows(extensions.map((extension) => [extension.displayName || 'Unknown', extension.languageId || 'Unknown', String(extension.editCount || 0), String(extension.saveCount || 0)]), 4, 'No extension or language activity recorded.') + '</tbody></table></div>' +
+   '<h4>Tasks</h4><div><table aria-label="Task executions"><thead><tr><th scope="col">Task</th><th scope="col">Executions</th><th scope="col">Duration</th></tr></thead><tbody>' +
+   workspaceRows(tasks.map((task) => [task.name || 'Unknown', String(task.executionCount || 0), workspaceDurationText(task.totalSeconds)]), 3, 'No task executions recorded.') + '</tbody></table></div>' +
+   '<h4>Debug sessions</h4><div><table aria-label="Debug sessions"><thead><tr><th scope="col">Session</th><th scope="col">Executions</th><th scope="col">Duration</th></tr></thead><tbody>' +
+   workspaceRows(debugSessions.map((session) => [session.name || 'Unknown', String(session.executionCount || 0), workspaceDurationText(session.totalSeconds)]), 3, 'No debug sessions recorded.') + '</tbody></table></div></article>';
+ }).join('');
+}
 function renderReport() {
  const start = data.periodStart; const end = data.periodEnd;
  byId('period-start').value = periodDraft ? periodDraft.start : start; byId('period-end').value = periodDraft ? periodDraft.end : end;
@@ -476,17 +534,17 @@ function saveEntryRow(event, errorId, view) {
   ? { type: 'saveEntry', entry, id, expected, view }
   : { type: 'createEntry', entry, requestId, view });
 }
-function render() { renderEntries(); renderSummary(); renderReport(); renderHolidays(); renderFileTimes(); }
+function render() { renderEntries(); renderSummary(); renderReport(); renderHolidays(); renderFileTimes(); renderWorkspaceActivity(); }
 function setView(view, focusTab = false) {
  if (view === 'entries' && byId('entries-view').hidden) renderEntries();
  if (view === 'report' && byId('report-view').hidden) renderReport();
- byId('entries-view').hidden = view !== 'entries'; byId('report-view').hidden = view !== 'report'; byId('holidays-view').hidden = view !== 'holidays'; byId('file-times-view').hidden = view !== 'file-times'; byId('maintenance-view').hidden = view !== 'maintenance';
- byId('entries-tab').setAttribute('aria-selected', String(view === 'entries')); byId('report-tab').setAttribute('aria-selected', String(view === 'report')); byId('holidays-tab').setAttribute('aria-selected', String(view === 'holidays')); byId('file-times-tab').setAttribute('aria-selected', String(view === 'file-times')); byId('maintenance-tab').setAttribute('aria-selected', String(view === 'maintenance'));
- const tabs = ['entries', 'report', 'holidays', 'file-times', 'maintenance'];
+ byId('entries-view').hidden = view !== 'entries'; byId('report-view').hidden = view !== 'report'; byId('holidays-view').hidden = view !== 'holidays'; byId('file-times-view').hidden = view !== 'file-times'; byId('workspace-activity-view').hidden = view !== 'workspace-activity'; byId('maintenance-view').hidden = view !== 'maintenance';
+ byId('entries-tab').setAttribute('aria-selected', String(view === 'entries')); byId('report-tab').setAttribute('aria-selected', String(view === 'report')); byId('holidays-tab').setAttribute('aria-selected', String(view === 'holidays')); byId('file-times-tab').setAttribute('aria-selected', String(view === 'file-times')); byId('workspace-activity-tab').setAttribute('aria-selected', String(view === 'workspace-activity')); byId('maintenance-tab').setAttribute('aria-selected', String(view === 'maintenance'));
+ const tabs = ['entries', 'report', 'holidays', 'file-times', 'workspace-activity', 'maintenance'];
  tabs.forEach((name) => byId(name + '-tab').tabIndex = name === view ? 0 : -1);
  if (focusTab) byId(view + '-tab').focus();
 }
-const tabNames = ['entries', 'report', 'holidays', 'file-times', 'maintenance'];
+const tabNames = ['entries', 'report', 'holidays', 'file-times', 'workspace-activity', 'maintenance'];
 tabNames.forEach((name, index) => {
  const tab = byId(name + '-tab');
  tab.addEventListener('click', () => setView(name, true));
@@ -507,6 +565,8 @@ const maintenanceActions = [
  ['maintenance-toggle', 'time-tracker.toggleTracking'],
  ['maintenance-exclusions', 'time-tracker.manageExclusions'],
  ['maintenance-reset', 'time-tracker.resetFileTimes'],
+ ['maintenance-workspace-export', 'time-tracker.exportWorkspaceActivity'],
+ ['maintenance-workspace-reset', 'time-tracker.resetWorkspaceActivity'],
  ['maintenance-timer', 'time-tracker.showFloatingTimer'],
  ['maintenance-card', 'time-tracker.openTimeCard']
 ];
@@ -641,6 +701,7 @@ window.addEventListener('message', (event) => {
   else { renderYearSelect(); render(); }
  }
  if (message.type === 'fileTimes') { data.fileTimes = message.data.fileTimes; data.activeFile = message.data.activeFile; data.paused = message.data.paused; data.excluded = message.data.excluded; data.activeEligible = message.data.activeEligible; renderFileTimes(); }
+ if (message.type === 'workspaceActivity') { data.workspaceActivity = message.data; renderWorkspaceActivity(); }
  if (message.type === 'maintenanceActionComplete') { setMaintenanceBusy(false); }
  if (message.type === 'maintenanceActionError') {
   setMaintenanceBusy(false);

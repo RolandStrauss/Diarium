@@ -22,8 +22,10 @@ import {
 	createRepositoryIdentity,
 	createDebugIdentity,
 	createTaskIdentity,
+	createWorkspaceActivityExport,
 	getBranchLabel,
 	resolveLanguageExtension,
+	summarizeWorkspaceActivity,
 	summarizeWorkspaceUsage,
 	WorkspaceActivityTracker,
 	type WorkspaceBranchIdentity,
@@ -51,6 +53,8 @@ const MAINTENANCE_COMMANDS = new Set([
 	'time-tracker.toggleTracking',
 	'time-tracker.manageExclusions',
 	'time-tracker.resetFileTimes',
+	'time-tracker.exportWorkspaceActivity',
+	'time-tracker.resetWorkspaceActivity',
 	'time-tracker.showFloatingTimer',
 	'time-tracker.openTimeCard',
 ]);
@@ -456,6 +460,8 @@ async function saveDocument(
 export function activate(context: vscode.ExtensionContext): void {
 	let excludedFiles: string[] = [];
 	let workspaceActivityUnavailable = false;
+	let workspaceGitAvailable = false;
+	let workspaceGitUnavailableReason = 'Git branch tracking is unavailable in this window.';
 	const showUnavailable = (reason: string, recoveryAvailable = false, lockFile?: string): void => {
 		const unavailable = (): void => {
 			void (async () => {
@@ -530,6 +536,8 @@ export function activate(context: vscode.ExtensionContext): void {
 			'time-tracker.resetFileTimes',
 			'time-tracker.exportTimesheet',
 			'time-tracker.importTimesheet',
+			'time-tracker.exportWorkspaceActivity',
+			'time-tracker.resetWorkspaceActivity',
 		].map(command => vscode.commands.registerCommand(command, unavailable)));
 		unavailable();
 	};
@@ -787,6 +795,8 @@ export function activate(context: vscode.ExtensionContext): void {
 			return;
 		}
 		const api = git.getAPI(1);
+		workspaceGitAvailable = true;
+		workspaceGitUnavailableReason = '';
 		let repositoryListeners: vscode.Disposable[] = [];
 		let disposed = false;
 		const refresh = (): void => {
@@ -837,8 +847,20 @@ export function activate(context: vscode.ExtensionContext): void {
 	void configureGitBranchTracking().catch(error => {
 		if (!stopping) {
 			const reason = error instanceof Error ? error.message : String(error);
+			workspaceGitAvailable = false;
+			workspaceGitUnavailableReason = reason;
 			void vscode.window.showWarningMessage(`Git branch activity is unavailable: ${reason}`);
 		}
+	});
+	const currentWorkspaceActivitySnapshot = () => ({
+		status: workspaceActivityUnavailable || !workspaceActivityTracker
+			? 'unavailable'
+			: workspaceActivityTracker.isEnabled() ? 'enabled' : 'disabled',
+		gitStatus: workspaceGitAvailable ? 'available' : 'unavailable',
+		gitUnavailableReason: workspaceGitAvailable ? '' : workspaceGitUnavailableReason,
+		workspaces: workspaceActivityTracker
+			? summarizeWorkspaceActivity(workspaceActivityTracker.snapshot())
+			: [],
 	});
 	const currentSnapshot = () => {
 		const snapshot = tracker.snapshot();
@@ -880,7 +902,10 @@ export function activate(context: vscode.ExtensionContext): void {
 			await writeState(context, next);
 			timesheetState = next;
 			for (const panel of fileTimePanels) {
-				await panel.webview.postMessage({ type: 'saved', data: { ...next, ...currentSnapshot() } });
+				await panel.webview.postMessage({
+					type: 'saved',
+					data: { ...next, ...currentSnapshot(), workspaceActivity: currentWorkspaceActivitySnapshot() },
+				});
 			}
 		});
 		timesheetWrites = write.then(() => undefined, () => undefined);
@@ -961,6 +986,45 @@ export function activate(context: vscode.ExtensionContext): void {
 			void vscode.window.showErrorMessage(`Could not import timesheet data: ${reason}`);
 		}
 	});
+	const postWorkspaceActivity = (): void => {
+		const data = currentWorkspaceActivitySnapshot();
+		for (const panel of fileTimePanels) {
+			void panel.webview.postMessage({ type: 'workspaceActivity', data });
+		}
+	};
+	const exportWorkspaceActivity = vscode.commands.registerCommand(
+		'time-tracker.exportWorkspaceActivity',
+		async () => {
+			try {
+				if (!workspaceActivityTracker || workspaceActivityUnavailable) {
+					throw new Error('Workspace activity data is unavailable.');
+				}
+				const answer = await vscode.window.showWarningMessage(
+					'Export workspace activity? The file contains workspace and Git branch names.',
+					{
+						modal: true,
+						detail: 'Review the JSON file before sharing it. It contains no source contents, file paths, task commands, or launch configuration data.',
+					},
+					'Export',
+				);
+				if (answer !== 'Export') {
+					return;
+				}
+				const transfer = createWorkspaceActivityExport(workspaceActivityTracker.snapshot());
+				const filePath = await saveDocument(
+					`workspace-activity-${transfer.exportedAt.slice(0, 10)}.json`,
+					'json',
+					() => Buffer.from(`${JSON.stringify(transfer, null, 2)}\n`, 'utf8'),
+				);
+				if (filePath) {
+					void vscode.window.showInformationMessage(`Workspace activity saved to ${filePath}`);
+				}
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error);
+				void vscode.window.showErrorMessage(`Could not export workspace activity: ${reason}`);
+			}
+		},
+	);
 	const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
 	statusBarItem.command = 'time-tracker.openTimesheet';
 	statusBarItem.text = '$(watch) 0h 00m | 0h 00m';
@@ -1086,6 +1150,37 @@ export function activate(context: vscode.ExtensionContext): void {
 			postFileTimes();
 		}
 	});
+	const resetWorkspaceActivity = vscode.commands.registerCommand(
+		'time-tracker.resetWorkspaceActivity',
+		async () => {
+			if (stopping) {
+				void vscode.window.showErrorMessage('Time Tracker is shutting down.');
+				return;
+			}
+			if (!workspaceActivityTracker || workspaceActivityUnavailable) {
+				void vscode.window.showErrorMessage('Workspace activity data is unavailable.');
+				return;
+			}
+			const answer = await vscode.window.showWarningMessage(
+				'Reset all workspace activity across workspaces? Manual entries, file activity, exclusions, preferences, and exports will be kept.',
+				{ modal: true },
+				'Reset',
+			);
+			if (answer !== 'Reset') {
+				return;
+			}
+			try {
+				await workspaceActivityTracker.reset();
+				postWorkspaceActivity();
+				refreshWorkspaceUsage();
+				postFileTimes();
+				void vscode.window.showInformationMessage('Workspace activity was reset.');
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error);
+				void vscode.window.showErrorMessage(`Could not reset workspace activity: ${reason}`);
+			}
+		},
+	);
 	const trackActiveFile = (): void => {
 		if (stopping) {
 			return;
@@ -1108,6 +1203,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		workspaceActivityTracker?.setWorkspace(currentWorkspaceIdentity());
 		refreshWorkspaceBranches();
 		refreshWorkspaceUsage();
+		postWorkspaceActivity();
 	}) ?? { dispose: () => {} };
 	const workspaceConfigurationListener = vscode.workspace?.onDidChangeConfiguration?.(event => {
 		if (!event.affectsConfiguration('diarium.workspaceActivity.enabled')) {
@@ -1136,6 +1232,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			void checkpoint?.then(() => {
 				refreshWorkspaceUsage();
 				postFileTimes();
+				postWorkspaceActivity();
 			}).catch(error => {
 				const reason = error instanceof Error ? error.message : String(error);
 				void vscode.window.showErrorMessage(`Could not save workspace activity: ${reason}`);
@@ -1220,7 +1317,14 @@ export function activate(context: vscode.ExtensionContext): void {
 		panel.webview.html = getWebviewHtml(panel.webview);
 
 		const postState = async (): Promise<void> => {
-			await panel.webview.postMessage({ type: 'state', data: { ...await getState(), ...currentSnapshot() } });
+			await panel.webview.postMessage({
+				type: 'state',
+				data: {
+					...await getState(),
+					...currentSnapshot(),
+					workspaceActivity: currentWorkspaceActivitySnapshot(),
+				},
+			});
 		};
 		function assertUnchanged(
 			current: StoredTimeEntry | undefined,
@@ -1569,7 +1673,9 @@ export function activate(context: vscode.ExtensionContext): void {
 		toggleTracking,
 		manageExclusions,
 		resetFileTimes,
+		resetWorkspaceActivity,
 		exportTimesheet,
+		exportWorkspaceActivity,
 		importTimesheet,
 		floatingTimer,
 		statusBarItem,

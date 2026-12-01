@@ -77,12 +77,116 @@ export interface WorkspaceActivityRecord {
 	sessions: SettledWorkspaceSession[];
 }
 
+export interface WorkspaceActivityBranchSummary {
+	name: string;
+	totalSeconds: number;
+}
+
+export interface WorkspaceActivityExtensionSummary {
+	displayName: string;
+	languageId: string;
+	editCount: number;
+	saveCount: number;
+}
+
+export interface WorkspaceActivityExecutionSummary {
+	name: string;
+	executionCount: number;
+	totalSeconds: number;
+}
+
+export interface WorkspaceActivityWorkspaceSummary {
+	name: string;
+	totalSeconds: number;
+	branches: WorkspaceActivityBranchSummary[];
+	extensions: WorkspaceActivityExtensionSummary[];
+	tasks: WorkspaceActivityExecutionSummary[];
+	debugSessions: WorkspaceActivityExecutionSummary[];
+}
+
+export interface WorkspaceActivityExport {
+	kind: 'diarium-workspace-activity';
+	schemaVersion: 1;
+	exportedAt: string;
+	workspaces: WorkspaceActivityWorkspaceSummary[];
+}
+
+export function summarizeWorkspaceActivity(
+	record: WorkspaceActivityRecord,
+): WorkspaceActivityWorkspaceSummary[] {
+	return Object.entries(record.workspaces)
+		.map(([, workspace]) => {
+			const branches = new Map<string, WorkspaceActivityBranchSummary>();
+			for (const branch of Object.values(workspace.branches ?? {})) {
+				const existing = branches.get(branch.name);
+				branches.set(branch.name, {
+					name: branch.name,
+					totalSeconds: (existing?.totalSeconds ?? 0) + branch.totalSeconds,
+				});
+			}
+
+			const tasks = new Map<string, WorkspaceActivityExecutionSummary>();
+			for (const task of workspace.tasks ?? []) {
+				const existing = tasks.get(task.taskKey);
+				tasks.set(task.taskKey, {
+					name: task.name,
+					executionCount: (existing?.executionCount ?? 0) + 1,
+					totalSeconds: (existing?.totalSeconds ?? 0) + task.seconds,
+				});
+			}
+
+			const debugSessions = new Map<string, WorkspaceActivityExecutionSummary>();
+			for (const session of workspace.debugSessions ?? []) {
+				const existing = debugSessions.get(session.debugKey);
+				debugSessions.set(session.debugKey, {
+					name: session.name,
+					executionCount: (existing?.executionCount ?? 0) + 1,
+					totalSeconds: (existing?.totalSeconds ?? 0) + session.seconds,
+				});
+			}
+
+			return {
+				name: workspace.name,
+				totalSeconds: workspace.totalSeconds,
+				branches: [...branches.values()].sort((left, right) => right.totalSeconds - left.totalSeconds ||
+					left.name.localeCompare(right.name)),
+				extensions: Object.values(workspace.extensions ?? {}).map(extension => ({
+					displayName: extension.displayName,
+					languageId: extension.languageId,
+					editCount: extension.editCount,
+					saveCount: extension.saveCount,
+				})).sort((left, right) => left.displayName.localeCompare(right.displayName) ||
+					left.languageId.localeCompare(right.languageId)),
+				tasks: [...tasks.values()].sort((left, right) => right.executionCount - left.executionCount ||
+					left.name.localeCompare(right.name)),
+				debugSessions: [...debugSessions.values()].sort((left, right) =>
+					right.executionCount - left.executionCount || left.name.localeCompare(right.name)),
+			};
+		})
+		.sort((left, right) => right.totalSeconds - left.totalSeconds || left.name.localeCompare(right.name));
+}
+
+export function createWorkspaceActivityExport(
+	record: WorkspaceActivityRecord,
+	exportedAt: string = new Date().toISOString(),
+): WorkspaceActivityExport {
+	if (!isIsoTimestamp(exportedAt)) {
+		throw new Error('Invalid workspace activity export timestamp.');
+	}
+	return {
+		kind: 'diarium-workspace-activity',
+		schemaVersion: 1,
+		exportedAt,
+		workspaces: summarizeWorkspaceActivity(record),
+	};
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) {
 		return false;
 	}
 	const prototype = Object.getPrototypeOf(value);
-	return prototype === Object.prototype || prototype === null;
+	return prototype === Object.prototype || prototype === null || Object.getPrototypeOf(prototype) === null;
 }
 
 function isLocalDate(value: unknown): value is string {
@@ -384,6 +488,7 @@ export class WorkspaceActivityTracker {
 	private branchIdentities = new Map<string, WorkspaceBranchIdentity>();
 	private liveBranches = new Map<string, { identity: WorkspaceBranchIdentity; startedAtMs: number }>();
 	private pendingWrites: Promise<void> = Promise.resolve();
+	private resetPromise: Promise<void> | undefined;
 
 	constructor(
 		stored: unknown,
@@ -599,6 +704,34 @@ export class WorkspaceActivityTracker {
 		});
 		this.record.workspaces[workspaceIdentity.id] = workspace;
 		void this.persistRecord();
+	}
+
+	reset(): Promise<void> {
+		if (this.resetPromise) {
+			return this.resetPromise;
+		}
+		const empty: WorkspaceActivityRecord = {
+			version: 1,
+			workspaces: Object.create(null),
+			sessions: [],
+		};
+		const write = this.pendingWrites.then(async () => {
+			await this.persist(empty);
+		});
+		this.pendingWrites = write.then(() => undefined, () => undefined);
+		const operation = write.then(() => {
+			const now = this.now();
+			this.record = empty;
+			this.live = this.enabled && this.focused && this.workspaceIdentity
+				? { identity: this.workspaceIdentity, startedAtMs: now }
+				: undefined;
+			this.liveBranches.clear();
+			this.startLiveBranches(now);
+		}).finally(() => {
+			this.resetPromise = undefined;
+		});
+		this.resetPromise = operation;
+		return operation;
 	}
 
 	shutdown(): Promise<void> {

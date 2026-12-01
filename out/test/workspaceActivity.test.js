@@ -265,5 +265,103 @@ suite('Workspace activity', () => {
         ]);
         assert.ok(sessions.every(session => !Object.hasOwn(session, 'configuration') && !Object.hasOwn(session, 'arguments')));
     });
+    test('creates a privacy-safe versioned workspace activity export', () => {
+        const workspace = (0, workspaceActivity_1.createWorkspaceIdentity)('workspace-one', 'Diarium');
+        const repositoryId = (0, workspaceActivity_1.createRepositoryIdentity)('repository-one');
+        const task = (0, workspaceActivity_1.createTaskIdentity)('Build', 'npm', 'shell');
+        const debug = (0, workspaceActivity_1.createDebugIdentity)('node', 'API debug');
+        const record = (0, workspaceActivity_1.parseWorkspaceActivity)({
+            version: 1,
+            workspaces: {
+                [workspace.id]: {
+                    name: workspace.name,
+                    totalSeconds: 120,
+                    branches: {
+                        one: { repositoryId, name: 'main', totalSeconds: 120 },
+                    },
+                    extensions: {
+                        'publisher.editor': {
+                            extensionId: 'publisher.editor',
+                            displayName: 'Editor',
+                            languageId: 'typescript',
+                            editCount: 3,
+                            saveCount: 2,
+                            lastSeenAt: '2026-11-25T09:00:00.000Z',
+                        },
+                    },
+                    tasks: [{
+                            ...task,
+                            startedAt: '2026-11-25T09:00:00.000Z',
+                            endedAt: '2026-11-25T09:01:00.000Z',
+                            seconds: 60,
+                            result: 'completed',
+                        }],
+                    debugSessions: [{
+                            ...debug,
+                            startedAt: '2026-11-25T09:02:00.000Z',
+                            endedAt: '2026-11-25T09:03:00.000Z',
+                            seconds: 60,
+                            result: 'completed',
+                        }],
+                },
+            },
+            sessions: [],
+        });
+        const exported = (0, workspaceActivity_1.createWorkspaceActivityExport)(record, '2026-11-25T10:00:00.000Z');
+        assert.deepStrictEqual(exported, {
+            kind: 'diarium-workspace-activity',
+            schemaVersion: 1,
+            exportedAt: '2026-11-25T10:00:00.000Z',
+            workspaces: [{
+                    name: 'Diarium',
+                    totalSeconds: 120,
+                    branches: [{ name: 'main', totalSeconds: 120 }],
+                    extensions: [{
+                            displayName: 'Editor',
+                            languageId: 'typescript',
+                            editCount: 3,
+                            saveCount: 2,
+                        }],
+                    tasks: [{ name: 'Build', executionCount: 1, totalSeconds: 60 }],
+                    debugSessions: [{ name: 'API debug', executionCount: 1, totalSeconds: 60 }],
+                }],
+        });
+        const serialized = JSON.stringify(exported);
+        for (const prohibited of [workspace.id, repositoryId, task.taskKey, debug.debugKey, 'source', 'command',
+            'configuration', 'arguments', 'startedAt', 'endedAt', 'repositoryId']) {
+            assert.ok(!serialized.includes(prohibited), prohibited);
+        }
+    });
+    test('reset preserves durable data on failure and starts a new active interval on success', async () => {
+        let now = new Date(2026, 10, 25, 9, 0).getTime();
+        let fail = false;
+        const writes = [];
+        const tracker = new workspaceActivity_1.WorkspaceActivityTracker(undefined, async (record) => {
+            writes.push(record);
+            if (fail) {
+                throw new Error('Storage unavailable');
+            }
+        }, () => now);
+        const workspace = (0, workspaceActivity_1.createWorkspaceIdentity)('workspace-one', 'Diarium');
+        tracker.setEnabled(true);
+        tracker.setWorkspace(workspace);
+        tracker.setFocused(true);
+        now += 60_000;
+        await tracker.checkpoint();
+        const before = tracker.snapshot();
+        fail = true;
+        await assert.rejects(tracker.reset(), /Storage unavailable/);
+        assert.deepStrictEqual(tracker.snapshot(), before);
+        fail = false;
+        now += 30_000;
+        await tracker.reset();
+        assert.deepStrictEqual(tracker.snapshot().sessions, []);
+        assert.deepStrictEqual(Object.keys(tracker.snapshot().workspaces), []);
+        now += 15_000;
+        await tracker.checkpoint();
+        assert.strictEqual(tracker.snapshot().workspaces[workspace.id].totalSeconds, 15);
+        assert.strictEqual(tracker.snapshot().sessions[0].seconds, 15);
+        assert.ok(writes.length >= 3);
+    });
 });
 //# sourceMappingURL=workspaceActivity.test.js.map

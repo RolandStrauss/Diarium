@@ -13,7 +13,7 @@ Plan 022 adds dropdown categories to manual timesheet entries.
 ## Execution order and status
 
 | Plan | Title | Priority | Effort | Depends on | Status |
-|------|-------|----------|--------|------------|--------|
+| ---- | ----- | -------- | ------ | ---------- | ------ |
 | 001 | Prevent duplicate manual entries | P1 | S | — | DONE ✅ |
 | 002 | Restore the extension CI verification gate | P1 | S | — | DONE ✅ |
 | 003 | Remove unreferenced legacy timer modules | P2 | S | — | DONE ✅ |
@@ -31,7 +31,7 @@ Plan 022 adds dropdown categories to manual timesheet entries.
 | 015 | Track language extensions and edit saves | P1 | M | 013 | DONE ✅ |
 | 016 | Track executed tasks | P2 | M | 013 | DONE ✅ |
 | 017 | Track debug sessions | P2 | M | 013 | DONE ✅ |
-| 018 | Show and export workspace activity | P1 | L | 013-017 | TODO 📝 |
+| 018 | Show and export workspace activity | P1 | L | 013-017 | DONE ✅ |
 | 019 | Export reports as CSV and JSON | P1 | M | 011, 012 | TODO 📝 |
 | 020 | Add yesterday and seven-day usage to Diarium status item | P1 | S | 013 | DONE ✅ |
 | 021 | Add Fun metrics tab | P1 | M | 013-018 | TODO 📝 |

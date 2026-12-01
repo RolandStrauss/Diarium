@@ -64,6 +64,7 @@ suite('Report actions', () => {
         let reveals = 0;
         let writes = 0;
         const activityWrites = [];
+        const workspaceActivityWrites = [];
         let failPersistence = false;
         let editorChanged;
         let focusChanged;
@@ -142,9 +143,13 @@ suite('Report actions', () => {
                     ? items[0] : action ? { value: action } : undefined,
                 showWarningMessage: async (message) => {
                     warnings.push(message);
-                    return /Import .* (?:new entries|calendar (?:entry|entries))/.test(message)
-                        ? options.confirmImport ? 'Import' : undefined
-                        : options.confirmReset ? 'Reset' : undefined;
+                    return /Export workspace activity/.test(message)
+                        ? options.confirmWorkspaceExport ? 'Export' : undefined
+                        : /Reset all workspace activity/.test(message)
+                            ? options.confirmWorkspaceReset ? 'Reset' : undefined
+                            : /Import .* (?:new entries|calendar (?:entry|entries))/.test(message)
+                                ? options.confirmImport ? 'Import' : undefined
+                                : options.confirmReset ? 'Reset' : undefined;
                 },
                 showOpenDialog: async (dialogOptions) => {
                     suggestedOpenPath = dialogOptions?.defaultUri?.fsPath ?? '';
@@ -172,7 +177,7 @@ suite('Report actions', () => {
             globalState: {
                 get: (key) => key === 'time-tracker.file-times'
                     ? { 'C:\\work\\first.ts': 3_600_000, 'C:\\work\\second.ts': 1_800_000 }
-                    : undefined,
+                    : key === 'time-tracker.workspace-activity' ? options.workspaceActivity : undefined,
                 update: async (key, value) => {
                     writes++;
                     if (failPersistence) {
@@ -180,6 +185,9 @@ suite('Report actions', () => {
                     }
                     if (key === 'time-tracker.file-activity') {
                         activityWrites.push(value);
+                    }
+                    if (key === 'time-tracker.workspace-activity') {
+                        workspaceActivityWrites.push(value);
                     }
                 },
             },
@@ -222,6 +230,7 @@ suite('Report actions', () => {
             getSuggestedSavePath: () => suggestedSavePath,
             getSuggestedOpenPath: () => suggestedOpenPath,
             commands, intervals, api, context, activityWrites, deactivate: module.exports.deactivate,
+            workspaceActivityWrites,
             executedCommands,
             getPanelCount: () => panelsCreated, getReveals: () => reveals, getWrites: () => writes,
             failPersistence: () => { failPersistence = true; },
@@ -268,6 +277,8 @@ suite('Report actions', () => {
             'time-tracker.exportTimesheet',
             'time-tracker.manageExclusions',
             'time-tracker.resetFileTimes',
+            'time-tracker.exportWorkspaceActivity',
+            'time-tracker.resetWorkspaceActivity',
             'time-tracker.showFloatingTimer',
             'time-tracker.openTimeCard',
         ];
@@ -754,6 +765,103 @@ suite('Report actions', () => {
         assert.ok(result.errors.some(message => /Could not export timesheet data/.test(message)));
         assert.deepStrictEqual(result.information, []);
         await assert.rejects((0, promises_1.readFile)(output), { code: 'ENOENT' });
+    });
+    test('exports confirmed workspace activity without internal or prohibited metadata', async () => {
+        const output = path.join(directory, 'workspace-activity.json');
+        const workspaceId = 'a'.repeat(32);
+        const result = await openTracker(undefined, undefined, {
+            skipOpen: true,
+            confirmWorkspaceExport: true,
+            savePath: output,
+            workspaceActivity: {
+                version: 1,
+                workspaces: {
+                    [workspaceId]: {
+                        name: 'Diarium',
+                        totalSeconds: 120,
+                        branches: {
+                            one: {
+                                repositoryId: 'repo-secret',
+                                name: 'feature/private',
+                                totalSeconds: 120,
+                            },
+                        },
+                        extensions: {},
+                        tasks: [{
+                                taskKey: 'b'.repeat(32),
+                                name: 'Build',
+                                source: 'npm',
+                                type: 'shell',
+                                startedAt: '2026-11-25T09:00:00.000Z',
+                                endedAt: '2026-11-25T09:01:00.000Z',
+                                seconds: 60,
+                                result: 'completed',
+                            }],
+                        debugSessions: [],
+                    },
+                },
+                sessions: [],
+            },
+        });
+        await result.commands.get('time-tracker.exportWorkspaceActivity')();
+        assert.deepStrictEqual(result.errors, [], JSON.stringify(result.warnings));
+        const exported = JSON.parse(await (0, promises_1.readFile)(output, 'utf8'));
+        assert.strictEqual(exported.kind, 'diarium-workspace-activity');
+        assert.strictEqual(exported.schemaVersion, 1);
+        assert.strictEqual(exported.workspaces[0].name, 'Diarium');
+        assert.strictEqual(exported.workspaces[0].branches[0].name, 'feature/private');
+        const serialized = JSON.stringify(exported);
+        for (const prohibited of [
+            workspaceId, 'repo-secret', 'taskKey', 'source', 'type', 'command',
+            'configuration', 'startedAt', 'endedAt', 'C:\\work',
+        ]) {
+            assert.ok(!serialized.includes(prohibited), prohibited);
+        }
+        assert.ok(result.warnings.some(message => /workspace and Git branch names/.test(message)));
+        assert.ok(result.information.some(message => /Workspace activity saved/.test(message)));
+    });
+    test('workspace export cancellation writes nothing and claims no success', async () => {
+        const result = await openTracker(undefined, undefined, {
+            skipOpen: true,
+            confirmWorkspaceExport: false,
+        });
+        await result.commands.get('time-tracker.exportWorkspaceActivity')();
+        assert.strictEqual(result.getSaveDialogs(), 0);
+        assert.deepStrictEqual(result.errors, []);
+        assert.deepStrictEqual(result.information, []);
+    });
+    test('workspace reset is confirmation-gated and preserves other stores', async () => {
+        const options = {
+            confirmWorkspaceReset: false,
+            workspaceActivity: {
+                version: 1,
+                workspaces: {
+                    ['a'.repeat(32)]: {
+                        name: 'Diarium',
+                        totalSeconds: 60,
+                        branches: {},
+                        extensions: {},
+                        tasks: [],
+                        debugSessions: [],
+                    },
+                },
+                sessions: [],
+            },
+        };
+        const result = await openTracker(undefined, undefined, options);
+        const writes = result.workspaceActivityWrites.length;
+        const fileWrites = result.activityWrites.length;
+        await result.commands.get('time-tracker.resetWorkspaceActivity')();
+        assert.strictEqual(result.workspaceActivityWrites.length, writes);
+        options.confirmWorkspaceReset = true;
+        await result.commands.get('time-tracker.resetWorkspaceActivity')();
+        assert.deepStrictEqual(result.errors, [], JSON.stringify(result.warnings));
+        const reset = result.workspaceActivityWrites.at(-1);
+        assert.deepStrictEqual(Object.keys(reset.workspaces), []);
+        assert.strictEqual(reset.sessions.length, 0);
+        assert.strictEqual(result.activityWrites.length, fileWrites);
+        assert.ok(result.information.some(message => /Workspace activity was reset/.test(message)));
+        assert.deepStrictEqual(JSON.parse(await (0, promises_1.readFile)(path.join(directory, 'timesheet.json'), 'utf8')), { entries: {}, periodStart: '2026-10-21', periodEnd: '2026-11-20', hourlyRate: null, holidays: [] });
     });
     test('refuses to export over the active timesheet store', async () => {
         const result = await openTracker(undefined, undefined, {

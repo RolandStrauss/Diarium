@@ -17,12 +17,14 @@ capabilities and treats the draft's additional requirements as proposed work, no
 
 ## 2. Product Summary
 
-Time Tracker provides two separate, local-first experiences:
+Time Tracker provides three separate, local-first experiences:
 
 - **Manual timesheet:** Record multiple activity-and-time pairs per date, review date-based totals, and produce a
   configurable reporting-cycle PDF.
 - **Automatic file activity:** See cumulative time for selected local files while the VS Code window is focused,
   including idle time. Review a shared timer snapshot and export a time card.
+- **Workspace activity:** Opt in to a local summary of workspace focus time,
+  Git branches, language usage, task executions, and debug sessions.
 
 File activity is an indicator of selected-file time, not evidence of active work, attendance, productivity,
 or billable hours. It must never be added automatically to manual timesheet entries. Neither experience requires
@@ -54,7 +56,7 @@ or existing reports.
 
 These observations describe the active working-tree code, not verified release behavior. [E3-E8]
 
-- **Discovery:** Startup activation and nine `time-tracker.*` commands are declared in the manifest.
+- **Discovery:** Startup activation and eleven `time-tracker.*` commands are declared in the manifest.
 - **Timesheet:** A webview provides entries, date and activity filters, calendar-year grid, summaries, and a report.
 - **Outlook Calendar import:** A local `.ics` file up to 5 MiB can add timed and all-day entries after
   confirmation from Maintenance. Cancelled events, duplicate semantic entries, and unsupported entries are
@@ -70,6 +72,9 @@ These observations describe the active working-tree code, not verified release b
   record across workspaces. Previous records remain available for recovery.
 - **Views:** The timesheet has Entries, Period report, Public holidays, File activity, and Maintenance tabs.
   Maintenance routes portable data and file-activity actions through existing commands.
+- **Workspace activity:** An optional Workspace activity tab summarizes open
+  duration, branch duration, extension counts, task runs, and debug sessions.
+  Separate commands export a privacy-bounded JSON file or reset only this data.
 - **Accessibility:** Timesheet tabs use keyboard arrow, Home, and End navigation. Validation moves focus to
   invalid fields, and tracking states use text. Timesheet and timer views use VS Code theme colors; all webviews
   include forced-colors fallbacks. Time-card motion respects reduced-motion preferences, and standalone print
@@ -83,7 +88,7 @@ not directory paths. PDF card export currently rejects names outside printable A
 
 The unreferenced `ExcludeFiles`, `TimeTrackerProvider`, and `TimeCardGenerator` modules are not wired into the
 active entry point. Their old command names, Explorer view, and top-five card must not be described as active
-capabilities. The manifest currently declares version `0.1.7`, VS Code `^1.140.0`,
+capabilities. The manifest currently declares version `0.1.13`, VS Code `^1.140.0`,
 and the `pdfkit` runtime dependency. [E3, E4, E9]
 
 Current command identifiers are `time-tracker.openTimesheet`, `time-tracker.openTimeCard`,
@@ -91,6 +96,8 @@ Current command identifiers are `time-tracker.openTimesheet`, `time-tracker.open
 The remaining commands are `time-tracker.manageExclusions`, `time-tracker.resetFileTimes`,
 `time-tracker.exportTimesheet`, and `time-tracker.importTimesheet`. Preserve these identifiers and the
 status-bar route to the timesheet.
+Workspace activity commands are `time-tracker.exportWorkspaceActivity` and
+`time-tracker.resetWorkspaceActivity`.
 
 ## 5. Gaps That Affect Product Trust
 
@@ -270,7 +277,8 @@ Requirements apply to the release target. A baseline observation in section 4 do
 
 ### FR-10: Maintenance Tab
 
-- Provide a Maintenance tab alongside Entries, Period report, Public holidays, and File activity.
+- Provide a Maintenance tab alongside Entries, Period report, Public holidays,
+  File activity, and Workspace activity.
 - Route import/export, pause/resume, exclusions, reset, floating timer, and time-card preview through existing
   command callbacks. Do not duplicate their validation, confirmation, or persistence logic in the webview.
 - Reflect shared running, paused, excluded, and waiting state in text. Keep reset confirmation and import
@@ -279,9 +287,28 @@ Requirements apply to the release target. A baseline observation in section 4 do
   against a fixed allowlist in the extension host.
 - Preserve keyboard tab navigation, forced-colors readability, and report-only printing.
 
+### FR-11: Workspace Activity
+
+- Collect workspace open time, Git branch duration, extension edit and save
+  counts, task executions, and debug sessions only when the local opt-in setting
+  is enabled.
+- Show one local Workspace activity view with deterministic whole-minute
+  durations and execution counts. Distinguish off, unavailable, Unknown,
+  no-repository, no-extension, no-task, and no-debug states.
+- Never display or export file paths, source contents, task commands, launch
+  configuration fields, environment variables, or debug expressions.
+- Export a separate versioned UTF-8 JSON summary only after a privacy warning is
+  confirmed. Include workspace and branch names, durations, language or
+  extension counts, task counts, and debug counts; omit internal identifiers.
+- Require modal confirmation before reset. Clear only workspace activity, keep
+  unrelated stores and exports, and start a fresh active interval after durable
+  success. On persistence failure, preserve prior durable data and report the
+  error.
+
 ## 8. Non-Functional Requirements
 
-- **Privacy:** Do not transmit file paths, names, timesheet data, rates, or source contents. Manual timesheet
+- **Privacy:** Do not transmit file paths, names, timesheet data, rates, or source contents. Workspace activity
+  remains local, and its user-confirmed export warns about workspace and branch names. Manual timesheet
   export is local and user-initiated; it contains activity and holiday text that users must review before sharing.
   File tracking must not read file contents. Explain global storage and export sensitivity in user documentation.
 - **Security:** Escape dynamic text and attributes in their rendering contexts. Validate webview messages and
@@ -338,6 +365,9 @@ points, not evidence that the full release criteria have passed. [E8]
   malformed storage, and repeatable migration with conflicting legacy data.
 - Test portable timesheet export and import with valid, repeated, conflicting, invalid, oversized, canceled,
   and failed-write cases. Verify local preferences and automatic file-activity state remain unchanged.
+- Test workspace summaries, privacy boundaries, opt-in-disabled and partial
+  collector states, export confirmation and cancellation, and reset isolation
+  and persistence failure.
 - Inspect generated PDFs for page count, every date and entry, totals, long activities, weekends, incomplete entries,
   grayscale readability, and unsupported characters. Test print-viewer and save success, cancellation, and failure.
 - Test cards with empty data, more than five files, repeated and special-character names, long names, Unicode,
@@ -368,7 +398,7 @@ No delivery date or effort estimate is implied.
 The following recommendations resolve the draft's decisions for this PRD. They are product requirements,
 not claims that the current implementation already meets them. A product owner may revise them explicitly.
 
-1. **Storage:** Retain existing global-across-workspaces storage for both datasets. It avoids a disruptive,
+1. **Storage:** Retain existing global-across-workspaces storage for the stores. It avoids a disruptive,
    ambiguous migration; workspace isolation can be reconsidered only with a user-controlled migration plan.
 1. **Focus:** Count selected local-file time only while the window is focused, including idle time. This
    preserves the current product's policy without introducing unreliable activity detection.
@@ -377,8 +407,10 @@ not claims that the current implementation already meets them. A product owner m
 1. **Floating Hide:** Close the panel and keep tracking. The existing Show command restores it.
 1. **Calendar and currency:** Show 366 rows in leap years; use a numeric, currency-neutral hourly estimate.
    Keep the specified 21 October 2026 seed and the clamped-month end rule in FR-02.
-1. **Portable data:** Keep timesheet transfer local, explicit, versioned, and merge-only. A portable file does
-   not include automatic file activity or local preferences.
+1. **Portable data:** Keep timesheet transfer and workspace-activity export as
+    separate local, explicit, versioned formats. Neither format adds
+    synchronization, and timesheet transfer excludes automatic or workspace
+    activity.
 1. **Distribution:** Do not change publisher, repository, support links, or release version by assumption.
    Block publication until ownership and metadata are verified; package creation does not approve publication.
 1. **Release targets:** Use the checks in section 9 and record their test environment. Product ownership must
@@ -394,8 +426,9 @@ Links identify the inspected working-tree sources; the timer draft is historical
 - **E3:** [Manifest](../package.json), [TypeScript configuration](../tsconfig.json),
   [test configuration](../.vscode-test.mjs), and [Playwright workflow](../.github/workflows/playwright.yml):
   commands, dependencies, supported version, and validation setup.
-- **E4:** [Activation and persistence](../src/extension.ts) and [file tracker](../src/fileTimeTracker.ts):
-  storage, transfer, tracking transitions, commands, and report actions.
+- **E4:** [Activation and persistence](../src/extension.ts), [file tracker](../src/fileTimeTracker.ts), and
+  [workspace activity](../src/workspaceActivity.ts): storage, transfer,
+  tracking transitions, commands, and report actions.
 - **E5:** [Timesheet data](../src/timeData.ts), [timesheet webview](../src/webview.ts), and
   [timesheet PDF](../src/pdfReport.ts): validation, periods, presentation, and report generation.
 - **E6:** [Floating timer](../src/floatingTimer.ts) and [time card](../src/timeCard.ts):

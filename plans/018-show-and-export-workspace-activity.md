@@ -1,6 +1,6 @@
 ---
 title: "Plan 018: Show and export workspace activity"
-status: "Planning"
+status: "Done"
 ---
 
 ## Status
@@ -10,7 +10,7 @@ status: "Planning"
 - Risk: MED
 - Depends on: plans 013-017
 - Category: enhancement
-- Status: TODO
+- Status: DONE
 
 ## Why
 
@@ -68,11 +68,11 @@ debug expressions.
 
 ## Done criteria
 
-- [ ] Workspace activity is readable in one local view.
-- [ ] JSON export is versioned and privacy-safe.
-- [ ] Reset is confirmation-gated and non-destructive.
-- [ ] Partial collectors produce clear unavailable states.
-- [ ] Documentation and tests match implementation.
+- [x] Workspace activity is readable in one local view.
+- [x] JSON export is versioned and privacy-safe.
+- [x] Reset is confirmation-gated and non-destructive.
+- [x] Partial collectors produce clear unavailable states.
+- [x] Documentation and tests match implementation.
 
 ## STOP conditions
 

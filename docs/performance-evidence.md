@@ -39,6 +39,20 @@ Each iteration measures `FileTimeTracker.snapshot()` separately from
 Both maxima remain below the 200 ms threshold. The opt-in benchmark passed in the extension-host test run with
 100 tests passing.
 
+## Workspace activity functional evidence
+
+On 2026-12-01, `npm test` completed with 131 passing tests and 1 pending test.
+The focused cases verify:
+
+- deterministic collector summaries and a versioned, privacy-bounded JSON shape
+- workspace, branch, extension, task, and debug rendering with unavailable states
+- export confirmation, cancellation, and prohibited-metadata exclusion
+- confirmation-gated reset with non-destructive failure behavior
+- active-workspace rebasing after durable reset
+
+This is functional evidence only. The workspace-activity view and extension-host
+dialogs were not manually measured for interaction latency in this run.
+
 ## Display limitation
 
 Normal timer and panel refresh code is unchanged. The 1,000-record panel and time-card UI were not manually

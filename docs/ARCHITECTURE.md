@@ -17,6 +17,7 @@ flowchart LR
   subgraph Extension["Extension host: src/extension.ts"]
     Activation["Activation and lifecycle"]
     Tracker["FileTimeTracker"]
+    WorkspaceTracker["WorkspaceActivityTracker"]
     Transfer["Timesheet transfer"]
   end
 
@@ -27,6 +28,7 @@ flowchart LR
     TimeCard["timeCard.ts"]
     Floating["floatingTimer.ts"]
     Ownership["storageOwnership.ts"]
+    WorkspaceActivity["workspaceActivity.ts"]
   end
 
   subgraph Storage["Local VS Code storage"]
@@ -42,6 +44,7 @@ flowchart LR
   Commands --> Activation
   Timesheet -->|validated messages| Activation
   Activation --> Tracker
+  Activation --> WorkspaceTracker
   Activation --> Transfer
   Activation --> TimeData
   Activation --> Webview
@@ -49,7 +52,9 @@ flowchart LR
   Activation --> TimeCard
   Activation --> Floating
   Activation --> Ownership
+  Activation --> WorkspaceActivity
   Tracker --> State
+  WorkspaceTracker --> State
   Transfer --> GlobalFile
   Activation --> State
   Ownership --> Lock
@@ -63,6 +68,8 @@ flowchart LR
   coordination.
 - `src/fileTimeTracker.ts` owns automatic file intervals and cumulative totals. It uses in-memory timing
   anchors and serializes writes.
+- `src/workspaceActivity.ts` owns the opt-in workspace, branch, extension, task,
+  and debug snapshot plus privacy-safe export summaries.
 - `src/timeData.ts` validates manual entries, holidays, dates, times, periods, and Outlook `.ics` events.
 - `src/webview.ts` builds the main Timesheet panel and validates or drafts webview state.
 - `src/pdfReport.ts` and `src/timeCard.ts` render report and card exports.
@@ -98,6 +105,7 @@ monitor applications outside VS Code.
 | Manual timesheet | `globalStorageUri/timesheet.json` | Entries, period, hourly rate, holidays |
 | Automatic activity | `context.globalState.time-tracker.file-activity` | Version 1 cumulative totals and exclusions |
 | Legacy activity | `context.globalState.fileTimers` | Unmerged legacy totals, preserved only |
+| Workspace activity | `context.globalState.time-tracker.workspace-activity` | Version 1 workspace collector records |
 | Ownership lock | `globalStorageUri/time-tracker.owner.lock` | Process and random ownership token |
 
 One extension host owns the shared stores at a time. Failure to acquire the lock disables Time Tracker commands
@@ -110,6 +118,11 @@ Status bar, Timesheet File activity view, Maintenance status, floating timer, an
 from `FileTimeTracker.snapshot()`. The card is an explicit snapshot: refresh replaces the snapshot, while
 exports use that displayed snapshot.
 
+The Workspace activity tab derives only from
+`WorkspaceActivityTracker.snapshot()`. The view aggregates repeated task and
+debug records and marks disabled or unavailable collectors without reading
+source contents or command definitions.
+
 ### Export boundaries
 
 - Timesheet JSON export contains manual entries and public holidays only.
@@ -117,6 +130,9 @@ exports use that displayed snapshot.
   or hourly rate.
 - Outlook `.ics` import is exposed from the Maintenance Timesheet data card. It creates manual entries after
   a user confirmation; it does not affect file activity.
+- Workspace-activity JSON is a separate version 1 `diarium-workspace-activity`
+  envelope. It omits internal IDs, file paths, task commands, launch data, and
+  timestamps for individual executions.
 - HTML and PDF card exports contain file basenames, durations, and percentages; they omit directory paths.
 - Timesheet PDF and card PDF generation remain local. Unsupported PDF characters produce an actionable error.
 

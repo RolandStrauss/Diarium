@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add a local Workspace activity view for opt-in open time, Git branch,
+  language, task, and debug summaries.
+- Add confirmation-gated workspace-activity JSON export and reset commands.
+
 ### Changed
 
 - Move Outlook Calendar `.ics` import from the Entries tab to Maintenance.

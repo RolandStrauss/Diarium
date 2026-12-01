@@ -2,7 +2,7 @@
   "name": "Diarium",
   "displayName": "Diarium",
   "description": "Record work time and export local timesheet reports.",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "publisher": "RolandStrauss",
   "repository": {
     "type": "git",
@@ -25,7 +25,7 @@
         "diarium.workspaceActivity.enabled": {
           "type": "boolean",
           "default": false,
-          "description": "Track focused workspace open time locally."
+          "description": "Track focused workspace, Git branch, language, task, and debug activity locally."
         },
         "diarium.exportDirectory": {
           "type": "string",
@@ -80,6 +80,14 @@
       {
         "command": "time-tracker.importTimesheet",
         "title": "Time Tracker: Import Timesheet Data"
+      },
+      {
+        "command": "time-tracker.exportWorkspaceActivity",
+        "title": "Time Tracker: Export Workspace Activity"
+      },
+      {
+        "command": "time-tracker.resetWorkspaceActivity",
+        "title": "Time Tracker: Reset Workspace Activity"
       }
     ]
   },
