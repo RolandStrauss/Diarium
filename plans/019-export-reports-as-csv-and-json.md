@@ -1,6 +1,6 @@
 ---
 title: "Plan 019: Export reports as CSV and JSON"
-status: "Planning"
+status: "Done"
 ---
 
 ## Status
@@ -10,7 +10,7 @@ status: "Planning"
 - Risk: MED
 - Depends on: plans 011 and 012
 - Category: enhancement
-- Status: TODO
+- Status: DONE
 
 ## Why
 
@@ -99,11 +99,11 @@ weekend, incomplete, and holidays fields. Preserve wall-clock values. Exclude ho
 
 ## Done criteria
 
-- [ ] Report action offers print, PDF, CSV, and JSON.
-- [ ] CSV includes the complete period and all entries.
-- [ ] JSON uses the distinct versioned report envelope.
-- [ ] Exported data is machine-readable and privacy-safe.
-- [ ] Draft, cancellation, failure, and folder behavior are tested.
+- [x] Report action offers print, PDF, CSV, and JSON.
+- [x] CSV includes the complete period and all entries.
+- [x] JSON uses the distinct versioned report envelope.
+- [x] Exported data is machine-readable and privacy-safe.
+- [x] Draft, cancellation, failure, and folder behavior are tested.
 
 ## STOP conditions
 

@@ -33,10 +33,18 @@ Run **Time Tracker: Open Timesheet** from the Command Palette.
   Save the period draft to apply it to the display, printed report, and PDF.
   **Print report** opens a landscape A4 PDF in your default PDF viewer; use the viewer's **Print** command to print it.
   A print copy is kept in extension storage without prompting for a save location.
-  **Save as PDF** lets you choose where to save the report.
-- The hourly rate and estimated value stay on screen and are omitted from printed and PDF reports.
+  **Save as PDF**, **Save as CSV**, and **Save as JSON** let you choose where to
+  save the selected period.
+- CSV and JSON report exports use saved state only, include every date in the
+  selected period, and require unsaved drafts to be saved or discarded first.
+- Report JSON is a versioned `time-tracker-report` export and is separate from
+  the merge-only portable timesheet JSON format.
+- The hourly rate and estimated value stay on screen and are omitted from
+  printed, PDF, CSV, and JSON reports.
 - Timesheet PDFs use multiple landscape A4 pages when needed. Activities support printable ASCII only; unsupported
   characters are reported instead of truncating or corrupting the report.
+- CSV preserves Unicode and quoted text. JSON preserves exact wall-clock values.
+  Both omit file activity, file paths, and source contents.
 - Incomplete time pairs are highlighted and excluded from totals. Entries and preferences are saved as JSON in VS Code extension storage and persist across restarts; existing extension-stored data is migrated automatically.
 - The timesheet tabs support keyboard arrow, Home, and End navigation. Validation errors move focus to the affected
   field, and running, paused, excluded, and waiting states are announced as text.

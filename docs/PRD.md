@@ -65,7 +65,8 @@ These observations describe the active working-tree code, not verified release b
   `time-tracker.data` state is read when the file is absent.
 - **Portable timesheets:** Versioned JSON export includes manual entries and public holidays. Import validates
   the complete file, requires confirmation, and merges non-conflicting records through the manual store.
-- **Reporting:** Print opens a locally generated landscape A4 PDF in an external viewer; another action saves PDF.
+- **Reporting:** Print opens a locally generated landscape A4 PDF in an external
+  viewer; save actions produce PDF, CSV, or versioned JSON reports.
 - **File tracking:** Focused local files accrue elapsed time, including idle time. Pause, switches, focus,
   checkpoints, and shutdown settle intervals.
 - **File storage:** Cumulative totals and exact-file exclusions share a versioned extension `globalState`
@@ -184,6 +185,16 @@ Requirements apply to the release target. A baseline observation in section 4 do
   truncate or corrupt an activity; explain content that cannot be represented and do not claim a complete report.
 - The viewer and printer control paper size, scaling, and margins. Tell users to print the generated A4 pages
   at a suitable scale; do not promise to detect every external printer setting.
+- The report action also offers CSV and a distinct versioned JSON report
+  envelope. Both formats use saved state for every date in the selected period,
+  reject unsaved drafts, and exclude hourly rate, estimated value, file
+  activity, file paths, and source contents.
+- CSV contains Date, Day, Activity, Time In, Time Out, Entry Duration, Daily
+  Total, Public Holidays, Weekend, and Incomplete columns. It quotes text as
+  required and writes `INCOMPLETE` for one-sided time pairs.
+- Report JSON uses kind `time-tracker-report` and schema version 1. It exports
+  period metadata, totals, holidays, and one object for every saved entry or
+  blank date. It is not accepted by the portable timesheet importer.
 
 ### FR-04: Automatic File Tracking
 
@@ -365,6 +376,9 @@ points, not evidence that the full release criteria have passed. [E8]
   malformed storage, and repeatable migration with conflicting legacy data.
 - Test portable timesheet export and import with valid, repeated, conflicting, invalid, oversized, canceled,
   and failed-write cases. Verify local preferences and automatic file-activity state remain unchanged.
+- Test CSV quoting, Unicode, line breaks, overnight and incomplete durations,
+  holidays, empty dates, leap days, and JSON round trips. Verify default export
+  folders, cancellation, write failures, and privacy boundaries.
 - Test workspace summaries, privacy boundaries, opt-in-disabled and partial
   collector states, export confirmation and cancellation, and reset isolation
   and persistence failure.
@@ -451,6 +465,8 @@ The proposed release is complete only when:
   extension-host evidence against sections 9 and 10.
 - Portable timesheet export/import passes round-trip, idempotence, conflict, cancellation, failure, and
   file-activity separation checks.
+- Report PDF, CSV, and JSON exports pass complete-period, privacy, draft,
+  cancellation, failure, and default-folder checks.
 - Existing command identifiers and valid records remain compatible; unresolved legacy data is preserved.
 - Documentation matches verified storage, transfer, focus, pause, exclusion, reset, print, and export behavior.
 - Supported-platform and packaged-extension smoke checks pass, and release ownership is confirmed.

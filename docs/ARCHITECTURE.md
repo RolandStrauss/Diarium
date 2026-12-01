@@ -28,6 +28,7 @@ flowchart LR
     TimeCard["timeCard.ts"]
     Floating["floatingTimer.ts"]
     Ownership["storageOwnership.ts"]
+    ReportExport["reportExport.ts"]
     WorkspaceActivity["workspaceActivity.ts"]
   end
 
@@ -53,6 +54,7 @@ flowchart LR
   Activation --> Floating
   Activation --> Ownership
   Activation --> WorkspaceActivity
+  Activation --> ReportExport
   Tracker --> State
   WorkspaceTracker --> State
   Transfer --> GlobalFile
@@ -71,6 +73,8 @@ flowchart LR
 - `src/workspaceActivity.ts` owns the opt-in workspace, branch, extension, task,
   and debug snapshot plus privacy-safe export summaries.
 - `src/timeData.ts` validates manual entries, holidays, dates, times, periods, and Outlook `.ics` events.
+- `src/reportExport.ts` serializes authoritative report state into UTF-8 CSV and
+  a distinct versioned report JSON envelope.
 - `src/webview.ts` builds the main Timesheet panel and validates or drafts webview state.
 - `src/pdfReport.ts` and `src/timeCard.ts` render report and card exports.
 - `src/floatingTimer.ts` displays one snapshot-based timer view.
@@ -126,6 +130,10 @@ source contents or command definitions.
 ### Export boundaries
 
 - Timesheet JSON export contains manual entries and public holidays only.
+- Report CSV and JSON exports use saved reporting-period state. They include every
+  date and exclude hourly estimates, file activity, file paths, and source.
+- Report JSON uses the separate `time-tracker-report` kind and schema version 1;
+  it is not part of the merge-only timesheet import contract.
 - Import validates the complete envelope and merges entry IDs and holiday values without replacing local period
   or hourly rate.
 - Outlook `.ics` import is exposed from the Maintenance Timesheet data card. It creates manual entries after

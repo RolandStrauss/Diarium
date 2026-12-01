@@ -32,7 +32,7 @@ Plan 022 adds dropdown categories to manual timesheet entries.
 | 016 | Track executed tasks | P2 | M | 013 | DONE ✅ |
 | 017 | Track debug sessions | P2 | M | 013 | DONE ✅ |
 | 018 | Show and export workspace activity | P1 | L | 013-017 | DONE ✅ |
-| 019 | Export reports as CSV and JSON | P1 | M | 011, 012 | TODO 📝 |
+| 019 | Export reports as CSV and JSON | P1 | M | 011, 012 | DONE ✅ |
 | 020 | Add yesterday and seven-day usage to Diarium status item | P1 | S | 013 | DONE ✅ |
 | 021 | Add Fun metrics tab | P1 | M | 013-018 | TODO 📝 |
 | 022 | Add timesheet activity categories | P1 | S | — | TODO 📝 |

@@ -71,6 +71,8 @@ suite('Report actions', () => {
         let saveDialogs = 0;
         let suggestedSavePath = '';
         let suggestedOpenPath = '';
+        let reportActionLabels = [];
+        let saveFilters = {};
         const statusBarItems = [];
         const api = {
             commands: {
@@ -139,8 +141,12 @@ suite('Report actions', () => {
                 },
                 onDidChangeActiveTextEditor: (callback) => { editorChanged = callback; return { dispose: () => { } }; },
                 onDidChangeWindowState: (callback) => { focusChanged = callback; return { dispose: () => { } }; },
-                showQuickPick: async (items) => options.chooseExclusion
-                    ? items[0] : action ? { value: action } : undefined,
+                showQuickPick: async (items) => {
+                    if (items.some(item => item.value === 'print')) {
+                        reportActionLabels = items.map(item => item.label ?? '');
+                    }
+                    return options.chooseExclusion ? items[0] : action ? { value: action } : undefined;
+                },
                 showWarningMessage: async (message) => {
                     warnings.push(message);
                     return /Export workspace activity/.test(message)
@@ -164,6 +170,7 @@ suite('Report actions', () => {
                 showSaveDialog: async (dialog) => {
                     saveDialogs++;
                     suggestedSavePath = dialog.defaultUri.fsPath;
+                    saveFilters = dialog.filters ?? {};
                     return options.cancelSave ? undefined : {
                         fsPath: options.savePath ?? path.join(directory, options.failSave ? 'missing\\saved-report.pdf' : 'saved-report.pdf'),
                     };
@@ -227,6 +234,8 @@ suite('Report actions', () => {
         return { opened, errors, warnings, information, messages, saveDialogs, receiveMessage: receiver, statusBarItems,
             getHtml: () => html, getReceiver: () => receiveMessage,
             getSaveDialogs: () => saveDialogs,
+            getReportActionLabels: () => reportActionLabels,
+            getSaveFilters: () => saveFilters,
             getSuggestedSavePath: () => suggestedSavePath,
             getSuggestedOpenPath: () => suggestedOpenPath,
             commands, intervals, api, context, activityWrites, deactivate: module.exports.deactivate,
@@ -606,6 +615,53 @@ suite('Report actions', () => {
         assert.strictEqual(result.saveDialogs, 1);
         assert.deepStrictEqual(result.opened, []);
         assert.deepStrictEqual(result.errors, []);
+    });
+    test('offers print, PDF, CSV, and JSON report actions', async () => {
+        const result = await openTracker(undefined);
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(result.getReportActionLabels())), [
+            'Print report',
+            'Save as PDF',
+            'Save as CSV',
+            'Save as JSON',
+        ]);
+    });
+    test('saves CSV and JSON reports through the configured report export flow', async () => {
+        const csvOutput = path.join(directory, 'report.csv');
+        const csv = await openTracker('csv', undefined, { savePath: csvOutput });
+        assert.match(await (0, promises_1.readFile)(csvOutput, 'utf8'), /^Date,Day,Activity/);
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(csv.getSaveFilters())), { 'CSV documents': ['csv'] });
+        assert.ok(csv.information.some(message => /CSV report saved/.test(message)));
+        assert.deepStrictEqual(csv.errors, []);
+        await csv.deactivate();
+        const jsonOutput = path.join(directory, 'report.json');
+        const json = await openTracker('json', undefined, {
+            savePath: jsonOutput,
+            settings: { exportDirectory: directory },
+        });
+        const report = JSON.parse(await (0, promises_1.readFile)(jsonOutput, 'utf8'));
+        assert.strictEqual(report.kind, 'time-tracker-report');
+        assert.strictEqual(report.schemaVersion, 1);
+        assert.ok(!Object.hasOwn(report, 'hourlyRate'));
+        assert.ok(!Object.hasOwn(report, 'fileTimes'));
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(json.getSaveFilters())), { 'JSON documents': ['json'] });
+        assert.strictEqual(path.dirname(json.getSuggestedSavePath()), directory);
+        assert.ok(json.information.some(message => /JSON report saved/.test(message)));
+        assert.deepStrictEqual(json.errors, []);
+        await json.deactivate();
+    });
+    test('report CSV and JSON cancellation or write failure reports no false success', async () => {
+        for (const format of ['csv', 'json']) {
+            const cancelled = await openTracker(format, undefined, { cancelSave: true });
+            assert.deepStrictEqual(cancelled.errors, []);
+            assert.deepStrictEqual(cancelled.information, []);
+            await cancelled.deactivate();
+            const output = path.join(directory, 'missing', `report.${format}`);
+            const failed = await openTracker(format, undefined, { savePath: output });
+            assert.ok(failed.errors.some(message => message.includes(`Could not save the ${format.toUpperCase()} report`)));
+            assert.deepStrictEqual(failed.information, []);
+            await assert.rejects((0, promises_1.readFile)(output), { code: 'ENOENT' });
+            await failed.deactivate();
+        }
     });
     test('cancelling the action picker does not export or print', async () => {
         const result = await openTracker(undefined);

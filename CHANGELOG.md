@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a local Workspace activity view for opt-in open time, Git branch,
   language, task, and debug summaries.
 - Add confirmation-gated workspace-activity JSON export and reset commands.
+- Add CSV and versioned JSON export for saved reporting periods.
 
 ### Changed
 

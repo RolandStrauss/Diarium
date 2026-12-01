@@ -12,6 +12,7 @@ import {
 	type PublicHoliday, type StoredTimeEntry, type TimeEntry, type TimeEntriesByDate,
 } from './timeData';
 import { renderReportPdf } from './pdfReport';
+import { createReportCsv, createReportJson } from './reportExport';
 import { FileTimeTracker, summarizeFileTime } from './fileTimeTracker';
 import { FloatingTimer } from './floatingTimer';
 import { createHash, randomBytes } from 'node:crypto';
@@ -423,7 +424,7 @@ async function resolveConfiguredDirectory(setting: DirectorySetting): Promise<st
 
 async function saveDocument(
 	filename: string,
-	format: 'html' | 'pdf' | 'json',
+	format: 'html' | 'pdf' | 'json' | 'csv',
 	render: () => Promise<Buffer> | Buffer,
 	protectedPath?: string,
 ): Promise<string | undefined> {
@@ -434,7 +435,9 @@ async function saveDocument(
 	const destination = await vscode.window.showSaveDialog({
 		defaultUri: vscode.Uri.joinPath(baseDirectory, filename),
 		filters: {
-			[format === 'html' ? 'HTML documents' : format === 'json' ? 'JSON documents' : 'PDF documents']: [format],
+			[format === 'html' ? 'HTML documents'
+				: format === 'json' ? 'JSON documents'
+					: format === 'csv' ? 'CSV documents' : 'PDF documents']: [format],
 		},
 		saveLabel: `Save ${format.toUpperCase()}`,
 	});
@@ -1612,6 +1615,8 @@ export function activate(context: vscode.ExtensionContext): void {
 					const action = await vscode.window.showQuickPick([
 						{ label: 'Print report', detail: 'Open a PDF in your default viewer, then choose Print', value: 'print' },
 						{ label: 'Save as PDF', detail: 'Choose a location and save a PDF file', value: 'pdf' },
+						{ label: 'Save as CSV', detail: 'Save the complete reporting period as a flat table', value: 'csv' },
+						{ label: 'Save as JSON', detail: 'Save a versioned machine-readable report envelope', value: 'json' },
 					], { placeHolder: 'Choose how to export this report' });
 					if (action?.value === 'print') {
 						try {
@@ -1642,6 +1647,38 @@ export function activate(context: vscode.ExtensionContext): void {
 						} catch (error) {
 							const reason = error instanceof Error ? error.message : String(error);
 							void vscode.window.showErrorMessage(`Could not save the PDF: ${reason}`);
+						}
+					}
+					if (action?.value === 'csv') {
+						const filename = `timesheet-${state.periodStart}-to-${state.periodEnd}.csv`;
+						try {
+							const filePath = await saveDocument(
+								filename,
+								'csv',
+								() => Buffer.from(createReportCsv(state), 'utf8'),
+							);
+							if (filePath) {
+								void vscode.window.showInformationMessage(`CSV report saved to ${filePath}`);
+							}
+						} catch (error) {
+							const reason = error instanceof Error ? error.message : String(error);
+							void vscode.window.showErrorMessage(`Could not save the CSV report: ${reason}`);
+						}
+					}
+					if (action?.value === 'json') {
+						const filename = `timesheet-report-${state.periodStart}-to-${state.periodEnd}.json`;
+						try {
+							const filePath = await saveDocument(
+								filename,
+								'json',
+								() => Buffer.from(`${JSON.stringify(createReportJson(state), null, 2)}\n`, 'utf8'),
+							);
+							if (filePath) {
+								void vscode.window.showInformationMessage(`JSON report saved to ${filePath}`);
+							}
+						} catch (error) {
+							const reason = error instanceof Error ? error.message : String(error);
+							void vscode.window.showErrorMessage(`Could not save the JSON report: ${reason}`);
 						}
 					}
 					break;

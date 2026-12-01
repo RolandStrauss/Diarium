@@ -53,6 +53,18 @@ The focused cases verify:
 This is functional evidence only. The workspace-activity view and extension-host
 dialogs were not manually measured for interaction latency in this run.
 
+## Report export functional evidence
+
+On 2026-12-01, the completed plan 019 validation run passed 137 tests with 1
+pending test. Focused extension-host cases verify:
+
+- complete report action choices for print, PDF, CSV, and JSON
+- UTF-8 CSV quoting, Unicode, line breaks, leap days, holidays, blank dates, and
+  incomplete durations
+- distinct versioned JSON report metadata and exact wall-clock values
+- configured export folders, cancellation, write failures, and privacy
+  boundaries
+
 ## Display limitation
 
 Normal timer and panel refresh code is unchanged. The 1,000-record panel and time-card UI were not manually

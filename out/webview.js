@@ -198,10 +198,10 @@ tr.incomplete { box-shadow: inset 3px 0 var(--warning); }
 <button id="discard-period" type="button" hidden>Discard period draft</button>
 <button id="save-rate" type="button" hidden>Save rate draft</button>
 <button id="discard-rate" type="button" hidden>Discard rate draft</button>
-<button id="print-button" class="primary" type="button" title="Choose print or PDF export">Print / Save PDF</button>
+<button id="print-button" class="primary" type="button" title="Choose print, PDF, CSV, or JSON export">Print / Export</button>
 </div>
 <div class="report-heading"><h2 id="report-title">Reporting period</h2><span id="report-days" class="subtle"></span></div>
-<p id="print-warning" role="status">Print opens a landscape A4 PDF in your default viewer; use its Print command. You can also save a PDF directly to disk.</p>
+<p id="print-warning" role="status">Print opens a landscape A4 PDF in your default viewer. Export choices also save PDF, CSV, or JSON files directly to disk.</p>
 <div id="report-error" class="error" role="alert" aria-live="assertive"></div>
 <div class="table-wrap"><table id="report-table" aria-label="Custom reporting cycle">
 <thead><tr><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Activity</th><th scope="col">Time In</th><th scope="col">Time Out</th><th scope="col">Entry duration</th><th scope="col">Daily total</th></tr></thead>
