@@ -8,11 +8,12 @@
 | `.github/workflows/` | Continuous integration for extension tests and packaging | `.github/workflows/playwright.yml` |
 | `.vscode/` | Extension-host launch and watch-task configuration | `.vscode/launch.json`, `.vscode/tasks.json` |
 | `out/` | Compiled JavaScript and source maps | `tsconfig.json`, `package.json` |
+| `dist/` | Bundled runtime extension entry | `package.json` |
 | `docs/codebase/` | Evidence-backed codebase knowledge documents | Generated in this repository |
 
 ## Entry Points
 
-- Runtime entry: `src/extension.ts`, compiled to `out/extension.js` and declared as `main` in `package.json`.
+- Runtime entry: `src/extension.ts`, bundled to `dist/extension.js` and declared as `main` in `package.json`.
 - Test entry: `src/test/*.test.ts`, executed through `@vscode/test-cli` and `@vscode/test-electron`.
 - Module entry selection: VS Code activation starts `src/extension.ts`; activation also occurs with `onStartupFinished` or the open-timesheet command.
 - Packaging entry: `npm run bundle` invokes esbuild for `src/extension.ts`.
