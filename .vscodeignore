@@ -1,6 +1,12 @@
 # Keep repository-only guidance and package-manager caches out of the VSIX.
 .agents/**
 .github/**
+.archive_vsix/**
+.code-review-graph/**
+*.vsix
+time-tracker-timesheet-*.json
+*.pdf
+*.html
 .clinerules
 .cursor/**
 .opencode/**
@@ -19,7 +25,6 @@ docs/**
 timesheet-*.pdf
 time-card-*.html
 out/**
-!out/extension.js
 .gitignore
 .yarnrc
 vsc-extension-quickstart.md
